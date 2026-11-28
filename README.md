@@ -2,6 +2,13 @@
 
 **Notizen schnell erfassen – ohne Markdown-Kenntnisse, auf Wunsch aber komplett in Markdown.**
 
+## 📥 App herunterladen
+
+Die aktuelle Android-Version steht direkt über die GitHub Releases zum Download bereit:
+
+👉 **[Neueste APK herunterladen](https://github.com/homehoster/meine_notizen/releases)**
+
+
 ![Flutter](https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white)
 ![Plattform](https://img.shields.io/badge/Android-Ziel%3A%20Android%20%26%20iOS-3DDC84?logo=android&logoColor=white)
@@ -26,7 +33,8 @@ Das Hauptaugenmerk liegt auf einer **leichten Erfassung**: Listen, Aufgaben und 
 5. [Installation der Entwicklungsumgebung](#installation-der-entwicklungsumgebung)
 6. [App starten und bauen](#app-starten-und-bauen)
 7. [Projektstruktur](#projektstruktur)
-8. [Dokumentation](#dokumentation)
+8. [Neues Release veröffentlichen (Workflow)](#github)
+9. [Dokumentation](#dokumentation)
 
 ---
 
@@ -236,6 +244,44 @@ android/app/src/main/
 
 Eine Beschreibung jeder einzelnen Datei findest du in der **[Code-Dokumentation](docs/DOKUMENTATION.md)**.
 
+---
+
+## 🚀 Neues Release veröffentlichen (Workflow)
+
+Dieses Repository nutzt **GitHub Actions** (`.github/workflows/release-apk.yml`), um bei jedem neuen Versions-Tag automatisch eine Release-APK zu bauen und unter **Releases** zu veröffentlichen.
+
+### 1. Neues Release erstellen
+Wenn alle Änderungen auf `main` getestet und gepusht sind, setzt du einen neuen Tag (mit führendem `v`) und lädst ihn zu GitHub hoch:
+
+```bash
+# 1. Änderungen auf main sichern (falls noch nicht geschehen)
+git add .
+git commit -m "Beschreibung der Änderungen"
+git push github main
+
+# 2. Versions-Tag erstellen und pushen (startet den automatischen Build)
+git tag v0.2.2
+git push github v0.2.2
+```
+
+Nach ca. 3–5 Minuten erscheint unter **Actions → Build & Release Android APK** der fertige Build und das neue Release inklusive `MeineNotizen_v0.2.2.apk`.
+
+### 2. Bestehenden Tag korrigieren (falls ein Build fehlschlägt)
+Falls nach dem Taggen noch ein Fix nötig war, kannst du den Tag auf den neuesten Commit verschieben und den Build neu anstoßen:
+
+```bash
+git tag -f v0.2.2
+git push -f github v0.2.2
+```
+
+### 3. Tag wieder löschen (falls vertippt)
+```bash
+# Lokal löschen
+git tag -d v0.2.2
+
+# Auf GitHub löschen
+git push github --delete v0.2.2
+```
 ---
 
 ## Dokumentation
