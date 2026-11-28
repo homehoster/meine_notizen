@@ -2,6 +2,7 @@
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/home_screen.dart';
 import 'screens/note_screen.dart';
@@ -123,9 +124,26 @@ class _NotizAppState extends State<NotizApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    // Nur Sprachen, für die Flutter Material-Texte mitbringt
+    final materialSupported = [
+      for (final c in Locales.available) Locale(c),
+    ].where(GlobalMaterialLocalizations.delegate.isSupported).toList();
+
+    final active = Locale(Locales.active);
+    final effective = materialSupported.contains(active)
+        ? active
+        : const Locale('en');
+
     return MaterialApp(
       navigatorKey: navKey,
       title: tr('app_title'),
+      locale: effective,        
+      supportedLocales: materialSupported,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       themeMode: switch (s.themeSelection) {
         AppTheme.system => ThemeMode.system,
         AppTheme.light || AppTheme.paper => ThemeMode.light,
