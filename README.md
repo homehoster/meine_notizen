@@ -245,7 +245,7 @@ android/app/src/main/
 Eine Beschreibung jeder einzelnen Datei findest du in der **[Code-Dokumentation](docs/DOKUMENTATION.md)**.
 
 ---
-
+## GitHub
 ## 🚀 Neues Release veröffentlichen (Workflow)
 
 Dieses Repository nutzt **GitHub Actions** (`.github/workflows/release-apk.yml`), um bei jedem neuen Versions-Tag automatisch eine Release-APK zu bauen und unter **Releases** zu veröffentlichen.
