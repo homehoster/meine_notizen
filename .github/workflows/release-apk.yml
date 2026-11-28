@@ -1,0 +1,46 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*' # Startet automatisch, wenn ein Tag wie v0.2.1 gepusht wird
+  workflow_dispatch: # Ermöglicht zusätzlich einen manuellen Start auf GitHub
+
+permissions:
+  contents: write # Erlaubt dem Workflow, ein GitHub Release zu erstellen
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Code herunterladen
+        uses: actions/checkout@v4
+
+      - name: Java 17 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Flutter einrichten
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Abhängigkeiten installieren
+        run: flutter pub get
+
+      - name: Release-APK bauen
+        run: flutter build apk --release
+
+      - name: APK umbenennen
+        run: cp build/app/outputs/flutter-apk/app-release.apk MeineNotizen_${{ github.ref_name }}.apk
+
+      - name: GitHub Release erstellen & APK anhängen
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: MeineNotizen_${{ github.ref_name }}.apk
+          generate_release_notes: true
