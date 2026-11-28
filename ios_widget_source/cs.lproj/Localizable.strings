@@ -1,0 +1,8 @@
+/* Widget-Texte – cs */
+"widget_title" = "Poznámky";
+"widget_empty" = "Zatím žádné poznámky";
+"widget_actions_title" = "Moje poznámky";
+"widget_open_app" = "Otevřít Moje poznámky";
+"widget_new_note" = "Nová poznámka";
+"widget_add_description" = "Akce";
+"widget_empty_note" = "Prázdná poznámka";

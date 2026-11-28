@@ -1,3 +1,5 @@
+﻿import '../services/locales.dart';
+
 class NoteAttachment {
   final String name;
   final String filename;
@@ -241,7 +243,7 @@ class Note {
           .trim();
       if (t.isNotEmpty) return t;
     }
-    return 'Leere Notiz';
+    return tr('empty_note');
   }
 
   String get preview {

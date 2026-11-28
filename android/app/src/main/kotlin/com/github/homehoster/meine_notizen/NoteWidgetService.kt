@@ -86,7 +86,7 @@ private class NoteWidgetFactory(private val context: Context) : RemoteViewsServi
                     loadedNotes.add(
                         WidgetNote(
                             id = id,
-                            title = widgetTitle(content),
+                            title = widgetTitle(content, context.getString(R.string.widget_empty_note)),
                             preview = widgetPreview(content),
                             imagePath = imagePreferences.getString("note_${safeId}_image", "") ?: ""
                         )
@@ -144,11 +144,11 @@ private val widgetTaskPattern = Regex("""^(\s*)[-*] \[([ xX])\] ?(.*)$""")
 private val widgetBulletPattern = Regex("""^(\s*)[-*] +(.*)$""")
 private val widgetNumberedPattern = Regex("""^(\s*)\d+\. +(.*)$""")
 
-private fun widgetTitle(content: String): String {
+private fun widgetTitle(content: String, emptyLabel: String): String {
     val marker = Regex("""^\s*(#+\s*|[-*]\s*(\[[ xX]\]\s*)?)""")
     return content.lineSequence()
         .map { marker.replaceFirst(it, "").trim() }
-        .firstOrNull { it.isNotEmpty() } ?: "Leere Notiz"
+        .firstOrNull { it.isNotEmpty() } ?: emptyLabel
 }
 
 private fun widgetPlainText(line: String): String = line

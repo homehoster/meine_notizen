@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -21,6 +21,7 @@ import '../models/space.dart';
 import '../services/api.dart';
 import '../services/log.dart';
 import '../services/store.dart';
+import '../services/locales.dart';
 
 enum NavigationKind { all, archive, space, view, tag }
 
@@ -47,6 +48,7 @@ class AppState extends ChangeNotifier {
   AppTheme themeSelection = AppTheme.system;
   bool blockMarkdownImages = true;
   bool assistedEditingEnabled = true;
+  String language = 'system';
   List<Note> notes = [];
   List<MemoSpace> spaces = [];
   List<SavedView> savedViews = [];
@@ -101,16 +103,16 @@ class AppState extends ChangeNotifier {
   String get screenTitle {
     switch (navigation.kind) {
       case NavigationKind.all:
-        return 'Alle Notizen';
+        return tr('all_notes');
       case NavigationKind.archive:
-        return 'Archiv';
+        return tr('archive');
       case NavigationKind.space:
         for (final space in spaces) {
           if (space.id == navigation.id) return space.title;
         }
-        return 'Bereich';
+        return tr('space');
       case NavigationKind.view:
-        return savedViewById(navigation.id)?.name ?? 'Ansicht';
+        return savedViewById(navigation.id)?.name ?? tr('view');
       case NavigationKind.tag:
         return '#${navigation.id ?? ''}';
     }
@@ -159,6 +161,8 @@ class AppState extends ChangeNotifier {
     blockMarkdownImages = preferences.getBool('blockMarkdownImages') ?? true;
     assistedEditingEnabled =
         preferences.getBool('assistedEditingEnabled') ?? true;
+    language = preferences.getString('language') ?? 'system';
+    await Locales.load(language);
     logEnabled = preferences.getBool('log') ?? false;
     automaticBackupsEnabled =
         preferences.getBool('automaticBackupsEnabled') ?? false;
@@ -234,6 +238,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setLanguage(String value) async {
+    language = value;
+    await Locales.load(value);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('language', value);
+    notifyListeners();
+  }
+
   Future<void> setLogEnabled(bool value) async {
     logEnabled = value;
     LogService.setEnabled(value);
@@ -254,7 +266,7 @@ class AppState extends ChangeNotifier {
       selectedUri = selected?.uri;
     } else {
       selectedUri = (await FilePicker.pickDirectory(
-        dialogTitle: 'Backup-Ordner auswählen',
+        dialogTitle: tr('backup_pick_folder'),
       ))?.toString();
     }
     if (selectedUri == null) return;
@@ -297,7 +309,7 @@ class AppState extends ChangeNotifier {
   Future<String?> _backupFolderIssue(String uri) async {
     final parsedUri = Uri.tryParse(uri);
     if (parsedUri == null) {
-      return 'Der Backup-Ordner ist ungültig. Bitte neu auswählen.';
+      return tr('backup_folder_invalid');
     }
 
     if (Platform.isAndroid && parsedUri.scheme == 'content') {
@@ -307,13 +319,13 @@ class AppState extends ChangeNotifier {
           checkRead: true,
           checkWrite: true,
         )) {
-          return 'Die Schreibberechtigung für den Backup-Ordner fehlt. Bitte den Ordner erneut auswählen und den Zugriff erlauben.';
+          return tr('backup_permission_missing');
         }
         await SafUtil().list(uri);
         return null;
       } on PlatformException catch (error) {
         await LogService.log('Backup-Ordner nicht verfügbar: $error');
-        return 'Kein Zugriff auf den Backup-Ordner. Er wurde möglicherweise gelöscht oder die Berechtigung entzogen. Bitte erneut auswählen.';
+        return tr('backup_no_access');
       }
     }
 
@@ -323,18 +335,17 @@ class AppState extends ChangeNotifier {
       } on FileSystemException catch (error) {
         await LogService.log('Backup-Ordner nicht verfügbar: $error');
       }
-      return 'Der Backup-Ordner wurde gelöscht oder ist nicht verfügbar. Bitte erneut auswählen.';
+      return tr('backup_folder_gone');
     }
 
-    return 'Der Backup-Ordner kann nicht verwendet werden. Bitte erneut auswählen.';
+    return tr('backup_folder_unusable');
   }
 
   Future<void> _refreshBackupFolderStatus() async {
     final uri = backupFolderUri;
     if (uri == null) {
       if (automaticBackupsEnabled) {
-        backupFolderError =
-            'Kein Backup-Ordner festgelegt. Bitte einen Ordner auswählen.';
+        backupFolderError = tr('backup_no_folder_select');
       } else {
         backupFolderError = null;
       }
@@ -347,7 +358,7 @@ class AppState extends ChangeNotifier {
   Future<void> _requireBackupFolder() async {
     final uri = backupFolderUri;
     if (uri == null) {
-      backupFolderError = 'Bitte zuerst einen Backup-Ordner festlegen.';
+      backupFolderError = tr('backup_set_folder_first');
       notifyListeners();
       throw StateError(backupFolderError!);
     }
@@ -361,7 +372,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> setAutomaticBackupsEnabled(bool value) async {
     if (value && (backupFolderUri == null || backupFolderUri!.isEmpty)) {
-      throw StateError('Bitte zuerst einen Backup-Ordner festlegen.');
+      throw StateError(tr('backup_set_folder_first'));
     }
     if (value) await _requireBackupFolder();
     automaticBackupsEnabled = value;
@@ -386,8 +397,7 @@ class AppState extends ChangeNotifier {
     await _store.save(notes, widgetIds, savedViews, spaces, spacesSupported);
     if (!automaticBackupsEnabled) return;
     if (backupFolderUri == null) {
-      backupError =
-          'Automatisches Backup fehlgeschlagen: Kein Zielordner festgelegt.';
+      backupError = tr('backup_auto_no_target');
       notice = backupError;
       notifyListeners();
       return;
@@ -401,11 +411,9 @@ class AppState extends ChangeNotifier {
       if (notice == backupError) notice = null;
       backupError = null;
     } catch (e) {
-      backupError = 'Automatisches Backup fehlgeschlagen: $e';
+      backupError = tr('backup_auto_failed', {'e': '$e'});
       await _refreshBackupFolderStatus();
-      backupFolderError ??=
-          'Das automatische Backup konnte nicht geschrieben werden. '
-          'Bitte den Ordnerzugriff prüfen oder erneut erteilen.';
+      backupFolderError ??= tr('backup_write_failed');
       notice = backupError;
       LogService.log(backupError!);
     }
@@ -414,7 +422,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> exportBackupNow() async {
     if (backupFolderUri == null) {
-      throw StateError('Bitte zuerst einen Exportordner festlegen.');
+      throw StateError(tr('export_set_folder'));
     }
     await _writeBackup('notiz_app_export');
     if (notice == backupError) notice = null;
@@ -449,7 +457,9 @@ class AppState extends ChangeNotifier {
           await archive.copy(p.join(directory.path, name));
         }
       } else {
-        throw FormatException('Ungültiger Backupordner: $backupFolderUri');
+        throw FormatException(
+          tr('backup_invalid_folder_uri', {'uri': '$backupFolderUri'}),
+        );
       }
     } finally {
       if (await archive.exists()) await archive.delete();
@@ -562,9 +572,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> importBackup(File archive) async {
     if (syncing || notes.any((note) => note.busy)) {
-      throw StateError(
-        'Während einer Synchronisation oder Notizübertragung ist kein Import möglich.',
-      );
+      throw StateError(tr('import_busy'));
     }
     for (final timer in _pushTimers.values) {
       timer.cancel();
@@ -655,9 +663,7 @@ class AppState extends ChangeNotifier {
   Future<void> setVisibility(Note note, String visibility) async {
     if (note.visibility == visibility) return;
     if (visibility == 'SPACE' && note.space == null) {
-      throw ArgumentError(
-        'Für diese Sichtbarkeit muss ein Bereich zugeordnet sein.',
-      );
+      throw ArgumentError(tr('visibility_needs_space'));
     }
     note.visibilityBeforeSpace = visibility == 'SPACE' ? note.visibility : null;
     note.visibility = visibility;
@@ -688,7 +694,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> addMemoReference(Note note, Note relatedNote) async {
     if (note.isLocal || relatedNote.isLocal) {
-      throw StateError('Beide Notizen müssen bereits synchronisiert sein.');
+      throw StateError(tr('both_synced'));
     }
     if (note.id == relatedNote.id ||
         note.relatedMemoIds.contains(relatedNote.id)) {
@@ -707,7 +713,7 @@ class AppState extends ChangeNotifier {
   Future<void> removeMemoReference(MemoRelation relation) async {
     final note = byId(relation.memoId);
     if (note == null) {
-      throw StateError('Die verknüpfte Notiz ist nicht verfügbar.');
+      throw StateError(tr('linked_unavailable'));
     }
     final oldLength = note.relations.length;
     note.relations.removeWhere(
@@ -749,11 +755,11 @@ class AppState extends ChangeNotifier {
   }) async {
     final source = File(sourcePath);
     if (!await source.exists()) {
-      throw FileSystemException('Datei nicht gefunden', sourcePath);
+      throw FileSystemException(tr('file_not_found'), sourcePath);
     }
     final size = await source.length();
     if (size > _maxAttachmentBytes) {
-      throw const FileSystemException('Datei überschreitet 100 MB.');
+      throw FileSystemException(tr('file_too_large'));
     }
     final directory = await _pendingDirectory();
     final safeName = p
@@ -788,7 +794,7 @@ class AppState extends ChangeNotifier {
     required String type,
   }) async {
     if (bytes.length > _maxAttachmentBytes) {
-      throw const FileSystemException('Datei überschreitet 100 MB.');
+      throw FileSystemException(tr('file_too_large'));
     }
     final directory = await _pendingDirectory();
     final safeName = p
@@ -838,7 +844,7 @@ class AppState extends ChangeNotifier {
       await for (final chunk in stream) {
         size += chunk.length;
         if (size > _maxAttachmentBytes) {
-          throw const FileSystemException('Datei überschreitet 100 MB.');
+          throw FileSystemException(tr('file_too_large'));
         }
         sink.add(chunk);
       }
@@ -1087,9 +1093,7 @@ class AppState extends ChangeNotifier {
           format: ui.ImageByteFormat.png,
         );
         if (data == null) {
-          throw const FormatException(
-            'Widget-Bild konnte nicht kodiert werden.',
-          );
+          throw FormatException(tr('widget_image_encode'));
         }
         return data.buffer.asUint8List();
       } finally {
@@ -1359,7 +1363,7 @@ class AppState extends ChangeNotifier {
       LogService.log('Sync fertig: ${notes.length} Notizen');
     } on MemosApiException catch (e) {
       if (e.statusCode == 404 || e.statusCode == 501) {
-        error = 'Sync blockiert: Diese Memos-Version oder API-Struktur wird von der App nicht unterstützt.';
+        error = tr('sync_blocked');
       } else {
         error = '$e';
       }

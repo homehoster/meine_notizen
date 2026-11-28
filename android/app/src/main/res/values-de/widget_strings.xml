@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generiert von apply_fix_v2.dart -->
+<resources>
+    <string name="widget_title">Notizen</string>
+    <string name="widget_empty">Noch keine Notizen</string>
+    <string name="widget_actions_title">Meine Notizen</string>
+    <string name="widget_open_app">Meine Notizen öffnen</string>
+    <string name="widget_new_note">Neue Notiz</string>
+    <string name="widget_add_description">Aktionen</string>
+    <string name="widget_empty_note">Leere Notiz</string>
+</resources>

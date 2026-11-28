@@ -8,7 +8,7 @@
 
     <TextView android:id="@+id/widget_title"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Notizen" android:textColor="@color/widget_title"
+        android:text="@string/widget_title" android:textColor="@color/widget_title"
         android:textSize="12sp" android:textStyle="bold" android:paddingBottom="4dp"/>
 
     <FrameLayout
@@ -29,7 +29,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:text="Noch keine Notizen"
+            android:text="@string/widget_empty"
             android:textColor="@color/widget_text"
             android:textSize="14sp"
             android:visibility="gone"/>
@@ -40,7 +40,7 @@
             android:layout_gravity="bottom|end"
             android:layout_margin="4dp"
             android:background="@drawable/widget_fab_bg"
-            android:contentDescription="Aktionen"
+            android:contentDescription="@string/widget_add_description"
             android:gravity="center"
             android:text="+"
             android:textColor="#FFFFFF"

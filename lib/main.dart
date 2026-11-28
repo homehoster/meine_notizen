@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:provider/provider.dart';
@@ -6,10 +6,12 @@ import 'package:provider/provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/note_screen.dart';
 import 'state/app_state.dart';
+import 'services/locales.dart';
 
 final navKey = GlobalKey<NavigatorState>();
-const _widgetChannel =
-    MethodChannel('com.github.homehoster.meine_notizen/widget');
+const _widgetChannel = MethodChannel(
+  'com.github.homehoster.meine_notizen/widget',
+);
 const _seedColor = Color(0xFF1565C0);
 const _secondaryColor = Color(0xFFF59E0B);
 
@@ -79,12 +81,12 @@ class _NotizAppState extends State<NotizApp> with WidgetsBindingObserver {
               children: [
                 ListTile(
                   leading: const Icon(Icons.home_outlined),
-                  title: const Text('Meine Notizen öffnen'),
+                  title: Text(tr('open_my_notes')),
                   onTap: () => Navigator.pop(sheetContext),
                 ),
                 ListTile(
                   leading: const Icon(Icons.add),
-                  title: const Text('Neue Notiz'),
+                  title: Text(tr('new_note')),
                   onTap: () {
                     Navigator.pop(sheetContext);
                     _createNote(context, navigator);
@@ -123,7 +125,7 @@ class _NotizAppState extends State<NotizApp> with WidgetsBindingObserver {
     final s = context.watch<AppState>();
     return MaterialApp(
       navigatorKey: navKey,
-      title: 'Notizen',
+      title: tr('app_title'),
       themeMode: switch (s.themeSelection) {
         AppTheme.system => ThemeMode.system,
         AppTheme.light || AppTheme.paper => ThemeMode.light,

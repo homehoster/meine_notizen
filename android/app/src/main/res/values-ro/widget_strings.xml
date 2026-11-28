@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generiert von apply_fix_v2.dart -->
+<resources>
+    <string name="widget_title">Notițe</string>
+    <string name="widget_empty">Încă nu există notițe</string>
+    <string name="widget_actions_title">Notițele mele</string>
+    <string name="widget_open_app">Deschide Notițele mele</string>
+    <string name="widget_new_note">Notiță nouă</string>
+    <string name="widget_add_description">Acțiuni</string>
+    <string name="widget_empty_note">Notiță goală</string>
+</resources>

@@ -1,0 +1,8 @@
+/* Widget-Texte – el */
+"widget_title" = "Σημειώσεις";
+"widget_empty" = "Δεν υπάρχουν σημειώσεις ακόμα";
+"widget_actions_title" = "Οι σημειώσεις μου";
+"widget_open_app" = "Άνοιγμα Οι σημειώσεις μου";
+"widget_new_note" = "Νέα σημείωση";
+"widget_add_description" = "Ενέργειες";
+"widget_empty_note" = "Κενή σημείωση";

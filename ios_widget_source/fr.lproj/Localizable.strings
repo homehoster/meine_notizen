@@ -1,0 +1,8 @@
+/* Widget-Texte – fr */
+"widget_title" = "Notes";
+"widget_empty" = "Aucune note pour le moment";
+"widget_actions_title" = "Mes notes";
+"widget_open_app" = "Ouvrir Mes notes";
+"widget_new_note" = "Nouvelle note";
+"widget_add_description" = "Actions";
+"widget_empty_note" = "Note vide";

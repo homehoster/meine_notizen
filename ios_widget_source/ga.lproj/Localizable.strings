@@ -1,0 +1,8 @@
+/* Widget-Texte – ga */
+"widget_title" = "Nótaí";
+"widget_empty" = "Níl aon nótaí fós";
+"widget_actions_title" = "Mo nótaí";
+"widget_open_app" = "Oscail Mo nótaí";
+"widget_new_note" = "Nóta nua";
+"widget_add_description" = "Gníomhartha";
+"widget_empty_note" = "Nóta folamh";

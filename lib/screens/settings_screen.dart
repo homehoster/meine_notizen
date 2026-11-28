@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +8,8 @@ import 'package:provider/provider.dart';
 import '../services/log.dart';
 import '../state/app_state.dart';
 import '../widgets/app_version_text.dart';
+import '../widgets/language_section.dart';
+import '../services/locales.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -81,11 +83,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final u = _withScheme(url.text);
       await s.testConnection(u, token.text);
       await s.saveSettings(u, token.text);
-      msg.showSnackBar(
-        const SnackBar(content: Text('Verbunden & gespeichert')),
-      );
+      msg.showSnackBar(SnackBar(content: Text(tr('connected_saved'))));
     } catch (e) {
-      msg.showSnackBar(SnackBar(content: Text('Fehler: $e')));
+      msg.showSnackBar(
+        SnackBar(content: Text(tr('error_prefix', {'e': '$e'}))),
+      );
     }
     if (mounted) setState(() => busy = false);
   }
@@ -96,19 +98,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Zugangsdaten löschen?'),
-        content: const Text(
-          'Server-URL und Token werden von diesem Gerät entfernt. '
-          'Lokal gespeicherte Notizen bleiben erhalten, werden aber nicht mehr synchronisiert.',
-        ),
+        title: Text(tr('creds_delete_title')),
+        content: Text(tr('creds_delete_body')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Abbrechen'),
+            child: Text(tr('cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Löschen'),
+            child: Text(tr('delete')),
           ),
         ],
       ),
@@ -119,9 +118,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => https = true);
     url.text = 'https://';
     token.clear();
-    msg.showSnackBar(
-      const SnackBar(content: Text('Server-URL und Token gelöscht')),
-    );
+    msg.showSnackBar(SnackBar(content: Text(tr('creds_deleted'))));
   }
 
   Future<void> _clearLog() async {
@@ -129,18 +126,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Logdatei löschen?'),
-        content: const Text(
-          'Das gespeicherte Diagnoseprotokoll wird gelöscht.',
-        ),
+        title: Text(tr('log_delete_title')),
+        content: Text(tr('log_delete_body')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Abbrechen'),
+            child: Text(tr('cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Löschen'),
+            child: Text(tr('delete')),
           ),
         ],
       ),
@@ -150,12 +145,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await LogService.clear();
       if (mounted) {
-        msg.showSnackBar(const SnackBar(content: Text('Logdatei gelöscht')));
+        msg.showSnackBar(SnackBar(content: Text(tr('log_deleted'))));
       }
     } catch (e) {
       if (mounted) {
         msg.showSnackBar(
-          SnackBar(content: Text('Logdatei konnte nicht gelöscht werden: $e')),
+          SnackBar(content: Text(tr('log_delete_failed', {'e': '$e'}))),
         );
       }
     } finally {
@@ -171,14 +166,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await state.chooseBackupFolder();
       if (mounted && state.backupFolderUri != null) {
         messenger.showSnackBar(
-          const SnackBar(content: Text('Backup-Ordner gespeichert')),
+          SnackBar(content: Text(tr('backup_folder_saved'))),
         );
       }
     } catch (error) {
       if (mounted) {
         messenger.showSnackBar(
           SnackBar(
-            content: Text('Backup-Ordner konnte nicht gesetzt werden: $error'),
+            content: Text(tr('backup_folder_set_failed', {'error': '$error'})),
           ),
         );
       }
@@ -194,14 +189,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await state.exportBackupNow();
       if (mounted) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Export wurde gespeichert')),
-        );
+        messenger.showSnackBar(SnackBar(content: Text(tr('export_saved'))));
       }
     } catch (error) {
       if (mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Export fehlgeschlagen: $error')),
+          SnackBar(content: Text(tr('export_failed', {'error': '$error'}))),
         );
       }
     } finally {
@@ -214,7 +207,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Directory? importTempDirectory;
     try {
       final selected = await FilePicker.pickFile(
-        dialogTitle: 'Backup auswählen',
+        dialogTitle: tr('backup_select'),
         type: FileType.custom,
         allowedExtensions: const ['zip'],
       );
@@ -222,19 +215,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Backup importieren?'),
-          content: const Text(
-            'Der aktuelle lokale Datenbestand wird durch das Backup ersetzt. '
-            'Serverdaten werden dabei nicht verändert.',
-          ),
+          title: Text(tr('backup_import_title')),
+          content: Text(tr('backup_import_body')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Abbrechen'),
+              child: Text(tr('cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Importieren'),
+              child: Text(tr('import')),
             ),
           ],
         ),
@@ -258,9 +248,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           await for (final chunk in selected.readAsByteStream()) {
             copiedBytes += chunk.length;
             if (copiedBytes > 2 * 1024 * 1024 * 1024) {
-              throw const FileSystemException(
-                'Das Backup ist größer als 2 GB.',
-              );
+              throw FileSystemException(tr('backup_too_large'));
             }
             sink.add(chunk);
           }
@@ -271,14 +259,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         await state.importBackup(temporary);
       }
       if (mounted) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Backup wurde importiert')),
-        );
+        messenger.showSnackBar(SnackBar(content: Text(tr('backup_imported'))));
       }
     } catch (error) {
       if (mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Import fehlgeschlagen: $error')),
+          SnackBar(content: Text(tr('import_failed', {'error': '$error'}))),
         );
       }
     } finally {
@@ -290,9 +276,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (mounted) {
           messenger.showSnackBar(
             SnackBar(
-              content: Text(
-                'Temporäre Importdatei konnte nicht gelöscht werden: $error',
-              ),
+              content: Text(tr('temp_delete_failed', {'error': '$error'})),
             ),
           );
         }
@@ -308,16 +292,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final scheme = Theme.of(context).colorScheme;
     final messenger = ScaffoldMessenger.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Einstellungen')),
+      appBar: AppBar(title: Text(tr('settings'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const _SectionHeader(
-            title: 'Synchronisation',
+          _SectionHeader(
+            title: tr('sec_sync'),
             icon: Icons.cloud_sync_outlined,
           ),
-          const _SubsectionHeader(
-            title: 'Verbindung',
+          _SubsectionHeader(
+            title: tr('sec_connection'),
             icon: Icons.dns_outlined,
           ),
           Card(
@@ -329,12 +313,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     https ? Icons.lock_outline : Icons.lock_open_outlined,
                     color: https ? null : scheme.error,
                   ),
-                  title: const Text('HTTPS verwenden'),
-                  subtitle: Text(
-                    https
-                        ? 'Verschlüsselte Verbindung (empfohlen)'
-                        : 'Unverschlüsselt (HTTP)',
-                  ),
+                  title: Text(tr('use_https')),
+                  subtitle: Text(https ? tr('https_on') : tr('https_off')),
                   value: https,
                   onChanged: _setHttps,
                 ),
@@ -352,8 +332,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'Token und Notizen werden im Klartext übertragen und können mitgelesen werden. '
-                            'Nur in vertrauenswürdigen Netzwerken (z. B. Heimnetz) verwenden.',
+                            tr('http_warning'),
                             style: TextStyle(fontSize: 12, color: scheme.error),
                           ),
                         ),
@@ -370,10 +349,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         keyboardType: TextInputType.url,
                         autocorrect: false,
                         enableSuggestions: false,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           border: OutlineInputBorder(),
                           prefixIcon: Icon(Icons.link),
-                          labelText: 'Server-URL',
+                          labelText: tr('server_url'),
                           hintText: 'https://memos.example.com',
                         ),
                       ),
@@ -395,7 +374,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         width: double.infinity,
                         child: FilledButton.icon(
                           icon: const Icon(Icons.check_circle_outline),
-                          label: Text(busy ? 'Prüfe …' : 'Testen & speichern'),
+                          label: Text(
+                            busy ? tr('checking') : tr('test_and_save'),
+                          ),
                           onPressed: busy ? null : _save,
                         ),
                       ),
@@ -406,22 +387,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          const _SubsectionHeader(
-            title: 'Zugangsdaten',
+          _SubsectionHeader(
+            title: tr('sec_credentials'),
             icon: Icons.vpn_key_outlined,
           ),
           Card(
             child: ListTile(
               enabled: !busy,
               leading: Icon(Icons.delete_outline, color: scheme.error),
-              title: const Text('Server-URL & Token löschen'),
-              subtitle: const Text('Lokale Notizen bleiben erhalten'),
+              title: Text(tr('delete_creds')),
+              subtitle: Text(tr('local_notes_kept')),
               onTap: busy ? null : _clear,
             ),
           ),
           const SizedBox(height: 16),
-          const _SectionHeader(
-            title: 'Darstellung',
+          const LanguageSection(),
+          const SizedBox(height: 16),
+          _SectionHeader(
+            title: tr('sec_appearance'),
             icon: Icons.palette_outlined,
           ),
           Card(
@@ -432,25 +415,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
               child: Column(
                 children: [
-                  const RadioListTile<AppTheme>(
+                  RadioListTile<AppTheme>(
                     secondary: Icon(Icons.light_mode_outlined),
-                    title: Text('Hell'),
+                    title: Text(tr('theme_light')),
                     value: AppTheme.light,
                   ),
-                  const RadioListTile<AppTheme>(
+                  RadioListTile<AppTheme>(
                     secondary: Icon(Icons.dark_mode_outlined),
-                    title: Text('Dunkel'),
+                    title: Text(tr('theme_dark')),
                     value: AppTheme.dark,
                   ),
-                  const RadioListTile<AppTheme>(
+                  RadioListTile<AppTheme>(
                     secondary: Icon(Icons.menu_book_outlined),
-                    title: Text('Papier'),
-                    subtitle: Text('Warme, helle Farben wie Papier und Tinte'),
+                    title: Text(tr('theme_paper')),
+                    subtitle: Text(tr('theme_paper_sub')),
                     value: AppTheme.paper,
                   ),
-                  const RadioListTile<AppTheme>(
+                  RadioListTile<AppTheme>(
                     secondary: Icon(Icons.settings_brightness_outlined),
-                    title: Text('Wie Systemeinstellung'),
+                    title: Text(tr('theme_system')),
                     value: AppTheme.system,
                   ),
                 ],
@@ -458,25 +441,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          const _SectionHeader(
-            title: 'Bearbeitung',
+          _SectionHeader(
+            title: tr('sec_editing'),
             icon: Icons.edit_note_outlined,
           ),
           Card(
             child: SwitchListTile(
               secondary: const Icon(Icons.playlist_add_check_outlined),
-              title: const Text('Unterstützte Bearbeitung'),
-              subtitle: const Text(
-                'Erledigte Aufgaben ausblenden sowie Listen direkt bearbeiten, '
-                'ergänzen und verschieben',
-              ),
+              title: Text(tr('assisted_editing')),
+              subtitle: Text(tr('assisted_editing_sub')),
               value: s.assistedEditingEnabled,
               onChanged: s.setAssistedEditingEnabled,
             ),
           ),
           const SizedBox(height: 16),
-          const _SectionHeader(
-            title: 'Im- und Export',
+          _SectionHeader(
+            title: tr('sec_import_export'),
             icon: Icons.import_export_outlined,
           ),
           Card(
@@ -490,14 +470,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         : Icons.warning_amber_rounded,
                     color: s.backupFolderError == null ? null : scheme.error,
                   ),
-                  title: const Text(
-                    'Backup-Ordner festlegen oder Berechtigung erneuern',
-                  ),
+                  title: Text(tr('backup_folder_set')),
                   subtitle: Text(
                     s.backupFolderError ??
                         (s.backupFolderUri == null
-                            ? 'Noch kein Ziel ausgewählt'
-                            : 'Zielordner und Schreibberechtigung sind verfügbar'),
+                            ? tr('no_target')
+                            : tr('folder_ok')),
                     style: s.backupFolderError == null
                         ? null
                         : TextStyle(color: scheme.error),
@@ -508,10 +486,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 SwitchListTile(
                   secondary: const Icon(Icons.backup_outlined),
-                  title: const Text('Automatisches Backup'),
-                  subtitle: const Text(
-                    'Bei jedem lokalen Speichern eine ZIP-Sicherung erstellen',
-                  ),
+                  title: Text(tr('auto_backup')),
+                  subtitle: Text(tr('auto_backup_sub')),
                   value: s.automaticBackupsEnabled,
                   onChanged: backupBusy || s.backupFolderUri == null
                       ? null
@@ -523,7 +499,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               messenger.showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    'Einstellung fehlgeschlagen: $error',
+                                    tr('setting_failed', {'error': '$error'}),
                                   ),
                                 ),
                               );
@@ -534,7 +510,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   enabled: !backupBusy && s.automaticBackupsEnabled,
                   leading: const Icon(Icons.history_outlined),
-                  title: const Text('Aufbewahrte Versionen'),
+                  title: Text(tr('retained_versions')),
                   trailing: DropdownButton<int>(
                     value: s.backupRetentionCount,
                     onChanged: !s.automaticBackupsEnabled || backupBusy
@@ -552,20 +528,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   enabled: !backupBusy && s.backupFolderUri != null,
                   leading: const Icon(Icons.save_alt_outlined),
-                  title: const Text('Jetzt exportieren'),
-                  subtitle: const Text(
-                    'ZIP mit Notizen, Synchronisationsstatus und Anhängen',
-                  ),
+                  title: Text(tr('export_now')),
+                  subtitle: Text(tr('export_now_sub')),
                   onTap: backupBusy ? null : _exportBackup,
                 ),
                 const Divider(height: 1),
                 ListTile(
                   enabled: !backupBusy,
                   leading: const Icon(Icons.folder_zip_outlined),
-                  title: const Text('Backup importieren'),
-                  subtitle: const Text(
-                    'Wählt eine ZIP-Sicherung; ersetzt den lokalen Datenbestand',
-                  ),
+                  title: Text(tr('backup_import')),
+                  subtitle: Text(tr('backup_import_sub')),
                   onTap: backupBusy ? null : _importBackup,
                 ),
                 if (backupBusy)
@@ -585,24 +557,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          const _SectionHeader(
-            title: 'Datenschutz',
+          _SectionHeader(
+            title: tr('sec_privacy'),
             icon: Icons.privacy_tip_outlined,
           ),
           Card(
             child: SwitchListTile(
               secondary: const Icon(Icons.hide_image_outlined),
-              title: const Text('Markdown-Bilder blockieren'),
-              subtitle: const Text(
-                'Verhindert, dass eingebettete Bilder automatisch geladen werden',
-              ),
+              title: Text(tr('block_images')),
+              subtitle: Text(tr('block_images_sub')),
               value: s.blockMarkdownImages,
               onChanged: s.setBlockMarkdownImages,
             ),
           ),
           const SizedBox(height: 16),
-          const _SectionHeader(
-            title: 'Diagnose',
+          _SectionHeader(
+            title: tr('sec_diagnostics'),
             icon: Icons.bug_report_outlined,
           ),
           Card(
@@ -610,27 +580,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 SwitchListTile(
                   secondary: const Icon(Icons.description_outlined),
-                  title: const Text('Logging aktivieren'),
-                  subtitle: const Text(
-                    'Schreibt Sync- und Fehlerprotokolle (max. 5 MB, nur in der App gespeichert)',
-                  ),
+                  title: Text(tr('logging_enable')),
+                  subtitle: Text(tr('logging_sub')),
                   value: s.logEnabled,
                   onChanged: s.setLogEnabled,
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.share, color: Colors.deepPurple),
-                  title: const Text('Log teilen'),
-                  subtitle: const Text('Vorhandene Logdatei teilen'),
+                  title: Text(tr('log_share')),
+                  subtitle: Text(tr('log_share_sub')),
                   onTap: () async {
                     final msg = ScaffoldMessenger.of(context);
                     final ok = await LogService.share();
                     if (!ok) {
-                      msg.showSnackBar(
-                        const SnackBar(
-                          content: Text('Noch keine Logs vorhanden'),
-                        ),
-                      );
+                      msg.showSnackBar(SnackBar(content: Text(tr('no_logs'))));
                     }
                   },
                 ),
@@ -638,17 +602,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   enabled: !clearingLog,
                   leading: Icon(Icons.delete_outline, color: scheme.error),
-                  title: const Text('Logdatei löschen'),
-                  subtitle: const Text(
-                    'Gespeichertes Diagnoseprotokoll entfernen',
-                  ),
+                  title: Text(tr('log_delete')),
+                  subtitle: Text(tr('log_delete_sub')),
                   onTap: clearingLog ? null : _clearLog,
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
-          const _SectionHeader(title: 'Info', icon: Icons.info_outline),
+          _SectionHeader(title: tr('sec_info'), icon: Icons.info_outline),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -656,15 +618,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Meine Notizen',
+                    tr('my_notes'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 4),
                   const AppVersionText(),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Notizen erfassen – optional mit Memos synchronisiert.',
-                  ),
+                  Text(tr('about_text')),
                 ],
               ),
             ),

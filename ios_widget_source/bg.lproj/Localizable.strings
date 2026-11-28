@@ -1,0 +1,8 @@
+/* Widget-Texte – bg */
+"widget_title" = "Бележки";
+"widget_empty" = "Още няма бележки";
+"widget_actions_title" = "Моите бележки";
+"widget_open_app" = "Отвори Моите бележки";
+"widget_new_note" = "Нова бележка";
+"widget_add_description" = "Действия";
+"widget_empty_note" = "Празна бележка";

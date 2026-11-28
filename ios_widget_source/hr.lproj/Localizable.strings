@@ -1,0 +1,8 @@
+/* Widget-Texte – hr */
+"widget_title" = "Bilješke";
+"widget_empty" = "Još nema bilješki";
+"widget_actions_title" = "Moje bilješke";
+"widget_open_app" = "Otvori Moje bilješke";
+"widget_new_note" = "Nova bilješka";
+"widget_add_description" = "Radnje";
+"widget_empty_note" = "Prazna bilješka";

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generiert von apply_fix_v2.dart -->
+<resources>
+    <string name="widget_title">Σημειώσεις</string>
+    <string name="widget_empty">Δεν υπάρχουν σημειώσεις ακόμα</string>
+    <string name="widget_actions_title">Οι σημειώσεις μου</string>
+    <string name="widget_open_app">Άνοιγμα Οι σημειώσεις μου</string>
+    <string name="widget_new_note">Νέα σημείωση</string>
+    <string name="widget_add_description">Ενέργειες</string>
+    <string name="widget_empty_note">Κενή σημείωση</string>
+</resources>

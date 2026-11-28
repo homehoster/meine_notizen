@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generiert von apply_fix_v2.dart -->
+<resources>
+    <string name="widget_title">Nótaí</string>
+    <string name="widget_empty">Níl aon nótaí fós</string>
+    <string name="widget_actions_title">Mo nótaí</string>
+    <string name="widget_open_app">Oscail Mo nótaí</string>
+    <string name="widget_new_note">Nóta nua</string>
+    <string name="widget_add_description">Gníomhartha</string>
+    <string name="widget_empty_note">Nóta folamh</string>
+</resources>

@@ -1,0 +1,8 @@
+/* Widget-Texte – sl */
+"widget_title" = "Opombe";
+"widget_empty" = "Še ni opomb";
+"widget_actions_title" = "Moje opombe";
+"widget_open_app" = "Odpri Moje opombe";
+"widget_new_note" = "Nova opomba";
+"widget_add_description" = "Dejanja";
+"widget_empty_note" = "Prazna opomba";

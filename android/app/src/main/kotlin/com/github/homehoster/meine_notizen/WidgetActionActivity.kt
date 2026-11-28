@@ -10,8 +10,13 @@ class WidgetActionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AlertDialog.Builder(this)
-            .setTitle("Meine Notizen")
-            .setItems(arrayOf("Meine Notizen öffnen", "Neue Notiz")) { _, which ->
+            .setTitle(getString(R.string.widget_actions_title))
+            .setItems(
+                arrayOf(
+                    getString(R.string.widget_open_app),
+                    getString(R.string.widget_new_note)
+                )
+            ) { _, which ->
                 val uri = when (which) {
                     0 -> "notizapp://home"
                     else -> "notizapp://new-note"

@@ -1,0 +1,8 @@
+/* Widget-Texte – lv */
+"widget_title" = "Piezīmes";
+"widget_empty" = "Vēl nav piezīmju";
+"widget_actions_title" = "Manas piezīmes";
+"widget_open_app" = "Atvērt Manas piezīmes";
+"widget_new_note" = "Jauna piezīme";
+"widget_add_description" = "Darbības";
+"widget_empty_note" = "Tukša piezīme";

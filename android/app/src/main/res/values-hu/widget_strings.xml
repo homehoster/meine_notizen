@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generiert von apply_fix_v2.dart -->
+<resources>
+    <string name="widget_title">Jegyzetek</string>
+    <string name="widget_empty">Még nincs jegyzet</string>
+    <string name="widget_actions_title">Saját jegyzeteim</string>
+    <string name="widget_open_app">Saját jegyzeteim megnyitása</string>
+    <string name="widget_new_note">Új jegyzet</string>
+    <string name="widget_add_description">Műveletek</string>
+    <string name="widget_empty_note">Üres jegyzet</string>
+</resources>

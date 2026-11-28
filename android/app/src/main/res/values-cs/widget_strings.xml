@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generiert von apply_fix_v2.dart -->
+<resources>
+    <string name="widget_title">Poznámky</string>
+    <string name="widget_empty">Zatím žádné poznámky</string>
+    <string name="widget_actions_title">Moje poznámky</string>
+    <string name="widget_open_app">Otevřít Moje poznámky</string>
+    <string name="widget_new_note">Nová poznámka</string>
+    <string name="widget_add_description">Akce</string>
+    <string name="widget_empty_note">Prázdná poznámka</string>
+</resources>

@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import '../models/task_doc.dart';
 import 'markdown_image_blocker.dart';
+import '../services/locales.dart';
 
 /// Gemeinsamer Zustand für das Bearbeiten von Listeneinträgen innerhalb einer Notiz.
 class TaskEditCtx {
@@ -144,7 +145,7 @@ class _TaskSegViewState extends State<TaskSegView> {
         if (widget.assistedEditingEnabled && done.isNotEmpty)
           ExpansionTile(
             key: ObjectKey(widget.seg),
-            title: Text('Erledigt ($doneCount)'),
+            title: Text(tr('done_count', {'count': '$doneCount'})),
             children: [for (final t in done) ..._doneRows(t, 0)],
           ),
       ],
@@ -323,10 +324,10 @@ class _TaskRowState extends State<_TaskRow> {
                       keyboardType: TextInputType.text,
                       textInputAction: TextInputAction.done,
                       inputFormatters: [FilteringTextInputFormatter.deny('\n')],
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         isDense: true,
                         border: InputBorder.none,
-                        hintText: 'Neuer Eintrag',
+                        hintText: tr('new_entry'),
                         contentPadding: EdgeInsets.symmetric(vertical: 10),
                       ),
                       onChanged: (value) {
@@ -358,7 +359,7 @@ class _TaskRowState extends State<_TaskRow> {
             if (canEdit) ...[
               IconButton(
                 icon: const Icon(Icons.add),
-                tooltip: 'Aufgabe auf dieser Ebene hinzufügen',
+                tooltip: tr('add_task_level'),
                 onPressed: () => host._addSibling(widget.siblings, t),
               ),
               PopupMenuButton<String>(
@@ -367,14 +368,11 @@ class _TaskRowState extends State<_TaskRow> {
                   if (value == 'd') host._delete(t);
                 },
                 itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'c',
-                    child: Text('Unteraufgabe hinzufügen'),
-                  ),
+                  PopupMenuItem(value: 'c', child: Text(tr('add_subtask'))),
                   PopupMenuItem(
                     value: 'd',
                     child: Text(
-                      'Löschen',
+                      tr('delete'),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -398,7 +396,7 @@ class _TaskRowState extends State<_TaskRow> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                       child: Text(
-                        'Bereits vorhanden – antippen statt neu anlegen',
+                        tr('already_exists'),
                         style: Theme.of(context).textTheme.labelSmall,
                       ),
                     ),
@@ -416,9 +414,7 @@ class _TaskRowState extends State<_TaskRow> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        subtitle: m.done
-                            ? const Text('erledigt – wird wieder geöffnet')
-                            : null,
+                        subtitle: m.done ? Text(tr('done_reopen')) : null,
                         onTap: () => host.edit.reuse(t, m),
                       ),
                   ],

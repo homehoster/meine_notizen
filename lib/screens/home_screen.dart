@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -15,6 +15,7 @@ import '../widgets/markdown_image_blocker.dart';
 import '../widgets/app_version_text.dart';
 import 'note_screen.dart';
 import 'settings_screen.dart';
+import '../services/locales.dart';
 
 void openNote(BuildContext c, Note n) =>
     Navigator.of(c)
@@ -37,10 +38,10 @@ IconData _visibilityIcon(String visibility) => switch (visibility) {
 };
 
 String _visibilityLabel(String visibility) => switch (visibility) {
-  'PUBLIC' => 'Öffentlich',
-  'PROTECTED' => 'Für Mitglieder',
-  'SPACE' => 'Für Bereichsmitglieder',
-  _ => 'Privat',
+  'PUBLIC' => tr('vis_public'),
+  'PROTECTED' => tr('vis_protected'),
+  'SPACE' => tr('vis_space'),
+  _ => tr('vis_private'),
 };
 
 Future<void> _shareNote(BuildContext context, AppState state, Note note) async {
@@ -53,9 +54,8 @@ Future<void> _shareNote(BuildContext context, AppState state, Note note) async {
     );
   } catch (e) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Notiz-Link konnte nicht geteilt werden: $e')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(tr('share_failed', {'e': '$e'}))));
   }
 }
 
@@ -70,7 +70,7 @@ Future<void> _editSpace(
   final result = await showDialog<List<String>>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(space == null ? 'Bereich anlegen' : 'Bereich bearbeiten'),
+      title: Text(space == null ? tr('space_create') : tr('space_edit')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -78,16 +78,16 @@ Future<void> _editSpace(
             TextField(
               controller: title,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Name'),
+              decoration: InputDecoration(labelText: tr('name')),
             ),
             TextField(
               controller: emoji,
-              decoration: const InputDecoration(labelText: 'Symbol / Emoji'),
+              decoration: InputDecoration(labelText: tr('icon_emoji')),
             ),
             TextField(
               controller: description,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Beschreibung'),
+              decoration: InputDecoration(labelText: tr('description')),
             ),
           ],
         ),
@@ -95,7 +95,7 @@ Future<void> _editSpace(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(tr('cancel')),
         ),
         FilledButton(
           onPressed: () {
@@ -107,7 +107,7 @@ Future<void> _editSpace(
               ]);
             }
           },
-          child: const Text('Speichern'),
+          child: Text(tr('save')),
         ),
       ],
     ),
@@ -128,7 +128,7 @@ Future<void> _editSpace(
   } catch (e) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Bereich konnte nicht gespeichert werden: $e')),
+      SnackBar(content: Text(tr('space_save_failed', {'e': '$e'}))),
     );
   }
 }
@@ -144,23 +144,19 @@ Future<void> _deleteSpace(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Bereich löschen?'),
-      content: Text(
-        'Memos löscht mit dem Bereich auch alle darin abgelegten Notizen '
-        'dauerhaft. In der lokalen Liste sind $count Notizen zugeordnet. '
-        'Diese Aktion kann nicht rückgängig gemacht werden.',
-      ),
+      title: Text(tr('space_delete_title')),
+      content: Text(tr('space_delete_body', {'count': '$count'})),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Abbrechen'),
+          child: Text(tr('cancel')),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Bereich und Notizen löschen'),
+          child: Text(tr('space_delete_confirm')),
         ),
       ],
     ),
@@ -171,7 +167,7 @@ Future<void> _deleteSpace(
   } catch (e) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Bereich konnte nicht gelöscht werden: $e')),
+      SnackBar(content: Text(tr('space_delete_failed', {'e': '$e'}))),
     );
   }
 }
@@ -204,7 +200,7 @@ Future<void> _editView(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setDialogState) => AlertDialog(
-        title: Text(view == null ? 'Ansicht anlegen' : 'Ansicht bearbeiten'),
+        title: Text(view == null ? tr('view_create') : tr('view_edit')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -212,34 +208,34 @@ Future<void> _editView(
               TextField(
                 controller: name,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: 'Name'),
+                decoration: InputDecoration(labelText: tr('name')),
               ),
               TextField(
                 controller: icon,
-                decoration: const InputDecoration(labelText: 'Symbol / Emoji'),
+                decoration: InputDecoration(labelText: tr('icon_emoji')),
               ),
               TextField(
                 controller: textContains,
-                decoration: const InputDecoration(
-                  labelText: 'Text enthält (optional)',
+                decoration: InputDecoration(
+                  labelText: tr('view_text_contains'),
                 ),
               ),
               TextField(
                 controller: tag,
-                decoration: const InputDecoration(labelText: 'Tag (optional)'),
+                decoration: InputDecoration(labelText: tr('view_tag')),
               ),
               DropdownButtonFormField<String>(
                 initialValue: pinned,
-                decoration: const InputDecoration(labelText: 'Anpinnen'),
-                items: const [
-                  DropdownMenuItem(value: 'any', child: Text('Beliebig')),
+                decoration: InputDecoration(labelText: tr('pin')),
+                items: [
+                  DropdownMenuItem(value: 'any', child: Text(tr('any'))),
                   DropdownMenuItem(
                     value: 'pinned',
-                    child: Text('Nur angepinnte'),
+                    child: Text(tr('only_pinned')),
                   ),
                   DropdownMenuItem(
                     value: 'notPinned',
-                    child: Text('Nicht angepinnt'),
+                    child: Text(tr('not_pinned')),
                   ),
                 ],
                 onChanged: (value) =>
@@ -247,22 +243,34 @@ Future<void> _editView(
               ),
               DropdownButtonFormField<String>(
                 initialValue: attachments,
-                decoration: const InputDecoration(labelText: 'Anhänge'),
-                items: const [
-                  DropdownMenuItem(value: 'any', child: Text('Beliebig')),
-                  DropdownMenuItem(value: 'yes', child: Text('Mit Anhängen')),
-                  DropdownMenuItem(value: 'no', child: Text('Ohne Anhänge')),
+                decoration: InputDecoration(labelText: tr('attachments')),
+                items: [
+                  DropdownMenuItem(value: 'any', child: Text(tr('any'))),
+                  DropdownMenuItem(
+                    value: 'yes',
+                    child: Text(tr('with_attachments')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'no',
+                    child: Text(tr('without_attachments')),
+                  ),
                 ],
                 onChanged: (value) =>
                     setDialogState(() => attachments = value ?? 'any'),
               ),
               DropdownButtonFormField<String>(
                 initialValue: location,
-                decoration: const InputDecoration(labelText: 'Standort'),
-                items: const [
-                  DropdownMenuItem(value: 'any', child: Text('Beliebig')),
-                  DropdownMenuItem(value: 'yes', child: Text('Mit Standort')),
-                  DropdownMenuItem(value: 'no', child: Text('Ohne Standort')),
+                decoration: InputDecoration(labelText: tr('location')),
+                items: [
+                  DropdownMenuItem(value: 'any', child: Text(tr('any'))),
+                  DropdownMenuItem(
+                    value: 'yes',
+                    child: Text(tr('with_location')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'no',
+                    child: Text(tr('without_location')),
+                  ),
                 ],
                 onChanged: (value) =>
                     setDialogState(() => location = value ?? 'any'),
@@ -273,7 +281,7 @@ Future<void> _editView(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Abbrechen'),
+            child: Text(tr('cancel')),
           ),
           FilledButton(
             onPressed: () {
@@ -289,7 +297,7 @@ Future<void> _editView(
                 });
               }
             },
-            child: const Text('Speichern'),
+            child: Text(tr('save')),
           ),
         ],
       ),
@@ -339,7 +347,7 @@ Future<void> _chooseNoteSpace(
         children: [
           ListTile(
             leading: const Icon(Icons.folder_off_outlined),
-            title: const Text('Keinem Bereich zuordnen'),
+            title: Text(tr('no_space')),
             onTap: () => Navigator.pop(context, ''),
           ),
           for (final space in state.spaces)
@@ -362,19 +370,18 @@ Future<void> _chooseNoteSpace(
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Notiz in Bereich verschieben?'),
+        title: Text(tr('move_to_space_title')),
         content: Text(
-          'Die Notiz wird für Mitglieder des Bereichs „${selectedSpace!.title}“ '
-          'sichtbar. Ihre bisherige Sichtbarkeit wird dabei auf „Bereich“ gesetzt.',
+          tr('move_to_space_body', {'title': selectedSpace!.title}),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
+            child: Text(tr('cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Verschieben'),
+            child: Text(tr('move')),
           ),
         ],
       ),
@@ -446,7 +453,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Backup konnte nicht deaktiviert werden: $error'),
+          content: Text(tr('backup_disable_failed', {'error': '$error'})),
         ),
       );
     }
@@ -480,7 +487,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             if (onAdd != null)
               IconButton(
-                tooltip: '$title anlegen',
+                tooltip: tr('section_add', {'title': title}),
                 icon: const Icon(Icons.add),
                 onPressed: onAdd,
               ),
@@ -523,12 +530,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Meine Notizen',
+                          tr('my_notes'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleMedium,
                         ),
-                        const Text('für UseMemo'),
+                        Text(tr('for_usememo')),
                       ],
                     ),
                   ),
@@ -538,13 +545,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.notes_outlined),
-            title: const Text('Alle Notizen'),
+            title: Text(tr('all_notes')),
             selected: state.navigation.kind == NavigationKind.all,
             onTap: () => select(const NavigationTarget(NavigationKind.all)),
           ),
           ListTile(
             leading: const Icon(Icons.archive_outlined),
-            title: const Text('Archiv'),
+            title: Text(tr('archive')),
             selected: state.navigation.kind == NavigationKind.archive,
             onTap: () => select(const NavigationTarget(NavigationKind.archive)),
           ),
@@ -557,7 +564,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 final specs = <_DrawerSection>[
                   if (state.spacesSupported == true)
                     _DrawerSection(
-                      title: 'Bereiche',
+                      title: tr('spaces'),
                       icon: Icons.folder_open_outlined,
                       count: state.spaces.length,
                       onAdd: () => _editSpace(context, state),
@@ -582,7 +589,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             NavigationTarget(NavigationKind.space, space.id),
                           ),
                           trailing: PopupMenuButton<String>(
-                            tooltip: 'Bereichsoptionen',
+                            tooltip: tr('space_options'),
                             onSelected: (value) {
                               if (value == 'edit') {
                                 _editSpace(context, state, space: space);
@@ -595,14 +602,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                 value: 'edit',
                                 child: _menuLabel(
                                   Icons.edit_outlined,
-                                  'Bearbeiten',
+                                  tr('edit'),
                                 ),
                               ),
                               PopupMenuItem(
                                 value: 'delete',
                                 child: _menuLabel(
                                   Icons.delete_outline,
-                                  'Löschen',
+                                  tr('delete'),
                                 ),
                               ),
                             ],
@@ -611,7 +618,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       },
                     ),
                   _DrawerSection(
-                    title: 'Ansichten',
+                    title: tr('views'),
                     icon: Icons.tune,
                     count: state.savedViews.length,
                     onAdd: () => _editView(context, state),
@@ -633,7 +640,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           NavigationTarget(NavigationKind.view, view.id),
                         ),
                         trailing: PopupMenuButton<String>(
-                          tooltip: 'Ansichtsoptionen',
+                          tooltip: tr('view_options'),
                           onSelected: (value) {
                             if (value == 'edit') {
                               _editView(context, state, view: view);
@@ -646,14 +653,14 @@ class _HomeScreenState extends State<HomeScreen> {
                               value: 'edit',
                               child: _menuLabel(
                                 Icons.edit_outlined,
-                                'Bearbeiten',
+                                tr('edit'),
                               ),
                             ),
                             PopupMenuItem(
                               value: 'delete',
                               child: _menuLabel(
                                 Icons.delete_outline,
-                                'Löschen',
+                                tr('delete'),
                               ),
                             ),
                           ],
@@ -662,7 +669,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                   ),
                   _DrawerSection(
-                    title: 'Tags',
+                    title: tr('tags'),
                     icon: Icons.tag,
                     count: state.tags.length,
                     itemBuilder: (context, index) {
@@ -732,7 +739,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ListTile(
             dense: true,
             leading: const Icon(Icons.settings_outlined),
-            title: const Text('Einstellungen'),
+            title: Text(tr('settings')),
             onTap: () {
               Navigator.pop(context);
               Navigator.push(
@@ -754,7 +761,7 @@ class _HomeScreenState extends State<HomeScreen> {
           // ListTile(
           //   dense: true,
           //   leading: const Icon(Icons.settings_outlined),
-          //   title: const Text('Einstellungen'),
+          //   title: const Text(tr('settings')),
           //   trailing: AppVersionText(
           //     showBuild: false,
           //     prefix: 'v',
@@ -787,7 +794,7 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Text(s.screenTitle),
         actions: [
           IconButton(
-            tooltip: _isSearchOpen ? 'Suche schließen' : 'Notizen suchen',
+            tooltip: _isSearchOpen ? tr('close_search') : tr('search_notes'),
             icon: Icon(_isSearchOpen ? Icons.close : Icons.search),
             onPressed: _toggleSearch,
           ),
@@ -816,7 +823,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           if (s.automaticBackupsEnabled && s.backupFolderError != null)
             MaterialBanner(
-              content: Text('Automatisches Backup: ${s.backupFolderError}'),
+              content: Text(
+                tr('backup_banner', {'error': '${s.backupFolderError}'}),
+              ),
               leading: Icon(
                 Icons.warning_amber_rounded,
                 color: Theme.of(context).colorScheme.error,
@@ -826,23 +835,23 @@ class _HomeScreenState extends State<HomeScreen> {
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const SettingsScreen()),
                   ),
-                  child: const Text('Zugriff erneuern'),
+                  child: Text(tr('renew_access')),
                 ),
                 TextButton(
                   onPressed: () => _disableAutomaticBackups(s),
-                  child: const Text('Deaktivieren'),
+                  child: Text(tr('deactivate')),
                 ),
               ],
             ),
           if (s.error != null)
             MaterialBanner(
               content: Text(
-                'Sync-Fehler: ${s.error}',
+                tr('sync_error', {'error': '${s.error}'}),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
               ),
               actions: [
-                TextButton(onPressed: s.sync, child: const Text('Erneut')),
+                TextButton(onPressed: s.sync, child: Text(tr('retry'))),
               ],
             ),
           if (_isSearchOpen)
@@ -854,12 +863,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 onChanged: _searchChanged,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Notizen suchen',
+                  hintText: tr('search_notes'),
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: query.isEmpty
                       ? null
                       : IconButton(
-                          tooltip: 'Suche löschen',
+                          tooltip: tr('clear_search'),
                           icon: const Icon(Icons.clear),
                           onPressed: () {
                             _searchController.clear();
@@ -880,7 +889,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           builder: (_) => const SettingsScreen(),
                         ),
                       ),
-                      child: const Text('Server & Token einrichten'),
+                      child: Text(tr('setup_server')),
                     ),
                   )
                 : RefreshIndicator(
@@ -937,7 +946,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                             value: 'pin',
                                             child: _menuLabel(
                                               Icons.push_pin_outlined,
-                                              n.pinned ? 'Lösen' : 'Anpinnen',
+                                              n.pinned
+                                                  ? tr('unpin')
+                                                  : tr('pin'),
                                             ),
                                           ),
                                           if (n.state == NoteState.normal)
@@ -945,7 +956,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               value: 'archive',
                                               child: _menuLabel(
                                                 Icons.archive_outlined,
-                                                'Archivieren',
+                                                tr('archive_action'),
                                               ),
                                             )
                                           else
@@ -953,7 +964,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               value: 'restore',
                                               child: _menuLabel(
                                                 Icons.unarchive_outlined,
-                                                'Wiederherstellen',
+                                                tr('restore'),
                                               ),
                                             ),
                                           if (s.spacesSupported == true)
@@ -961,7 +972,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               value: 'space',
                                               child: _menuLabel(
                                                 Icons.folder_open_outlined,
-                                                'Bereich zuordnen',
+                                                tr('assign_space'),
                                               ),
                                             ),
                                           if (!n.isLocal)
@@ -969,7 +980,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               value: 'share',
                                               child: _menuLabel(
                                                 Icons.share_outlined,
-                                                'Link teilen',
+                                                tr('share_link'),
                                               ),
                                             ),
                                           PopupMenuItem(
@@ -977,15 +988,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                             child: _menuLabel(
                                               Icons.widgets_outlined,
                                               s.widgetIds.contains(n.id)
-                                                  ? 'Aus Widget entfernen'
-                                                  : 'Im Widget anzeigen',
+                                                  ? tr('remove_from_widget')
+                                                  : tr('show_in_widget'),
                                             ),
                                           ),
                                           PopupMenuItem(
                                             value: 'delete',
                                             child: _menuLabel(
                                               Icons.delete_outline,
-                                              'Löschen',
+                                              tr('delete'),
                                               style: TextStyle(
                                                 color: Theme.of(context)
                                                     .colorScheme
@@ -1126,7 +1137,7 @@ class _NotePreview extends StatelessWidget {
           ),
         if (heading == null && shown.isEmpty)
           Text(
-            'Leere Notiz',
+            tr('empty_note'),
             style: theme.textTheme.bodyMedium?.copyWith(
               fontStyle: FontStyle.italic,
             ),

@@ -1,0 +1,8 @@
+/* Widget-Texte – da */
+"widget_title" = "Noter";
+"widget_empty" = "Ingen noter endnu";
+"widget_actions_title" = "Mine noter";
+"widget_open_app" = "Åbn Mine noter";
+"widget_new_note" = "Ny note";
+"widget_add_description" = "Handlinger";
+"widget_empty_note" = "Tom note";

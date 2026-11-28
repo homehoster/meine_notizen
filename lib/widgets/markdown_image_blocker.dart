@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+
+import '../services/locales.dart';
 
 Widget blockedMarkdownImage(Uri _, String? _, String? alt) {
   final description = alt?.trim();
   return Text(
     description == null || description.isEmpty
-        ? 'Bild blockiert'
-        : 'Bild blockiert: $description',
+        ? tr('image_blocked')
+        : tr('image_blocked_alt', {'description': description}),
   );
 }

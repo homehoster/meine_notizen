@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generiert von apply_fix_v2.dart -->
+<resources>
+    <string name="widget_title">Note</string>
+    <string name="widget_empty">Nessuna nota ancora</string>
+    <string name="widget_actions_title">Le mie note</string>
+    <string name="widget_open_app">Apri Le mie note</string>
+    <string name="widget_new_note">Nuova nota</string>
+    <string name="widget_add_description">Azioni</string>
+    <string name="widget_empty_note">Nota vuota</string>
+</resources>

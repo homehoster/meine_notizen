@@ -1,0 +1,8 @@
+/* Widget-Texte – fi */
+"widget_title" = "Muistiinpanot";
+"widget_empty" = "Ei vielä muistiinpanoja";
+"widget_actions_title" = "Omat muistiinpanot";
+"widget_open_app" = "Avaa Omat muistiinpanot";
+"widget_new_note" = "Uusi muistiinpano";
+"widget_add_description" = "Toiminnot";
+"widget_empty_note" = "Tyhjä muistiinpano";

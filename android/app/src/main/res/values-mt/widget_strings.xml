@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generiert von apply_fix_v2.dart -->
+<resources>
+    <string name="widget_title">Noti</string>
+    <string name="widget_empty">Għadhom m\'hemm l-ebda noti</string>
+    <string name="widget_actions_title">In-noti tiegħi</string>
+    <string name="widget_open_app">Iftaħ In-noti tiegħi</string>
+    <string name="widget_new_note">Nota ġdida</string>
+    <string name="widget_add_description">Azzjonijiet</string>
+    <string name="widget_empty_note">Nota vojta</string>
+</resources>

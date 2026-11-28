@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../models/note.dart';
 import '../models/space.dart';
 import 'log.dart';
+import 'locales.dart';
 
 class MemosApiException implements Exception {
   final int statusCode;
@@ -44,7 +45,7 @@ class MemosApi {
     if (uri == null ||
         uri.host.isEmpty ||
         (uri.scheme != 'http' && uri.scheme != 'https')) {
-      throw const FormatException('Ungültige Server-URL.');
+      throw FormatException(tr('invalid_server_url'));
     }
     return u;
   }
@@ -257,10 +258,7 @@ class MemosApi {
   Future<NoteAttachment> uploadAttachment(PendingAttachment pending) async {
     final file = File(pending.path);
     if (!await file.exists()) {
-      throw FileSystemException(
-        'Anhang wurde lokal nicht gefunden',
-        pending.path,
-      );
+      throw FileSystemException(tr('attachment_local_missing'), pending.path);
     }
     final totalSize = await file.length();
     final initResponse = await _send(
@@ -280,7 +278,7 @@ class MemosApi {
     final uploadId = initJson['uploadId'] as String?;
     final maxChunkSize = initJson['maxChunkSize'] as int? ?? 0;
     if (uploadId == null || uploadId.isEmpty || maxChunkSize <= 0) {
-      throw const FormatException('Ungültige Antwort beim Anhang-Upload.');
+      throw FormatException(tr('upload_invalid_response'));
     }
 
     final chunkSize = math.min(maxChunkSize, _uploadChunkSize);
@@ -306,14 +304,12 @@ class MemosApi {
             jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         final committed = int.tryParse('${json['committedSize']}');
         if (committed != nextOffset) {
-          throw const FormatException('Unerwarteter Upload-Offset.');
+          throw FormatException(tr('upload_offset'));
         }
         if (finished) {
           final attachment = json['attachment'] as Map<String, dynamic>?;
           if (attachment == null) {
-            throw const FormatException(
-              'Der Server hat den Upload nicht abgeschlossen.',
-            );
+            throw FormatException(tr('upload_incomplete'));
           }
           return NoteAttachment.fromServer(attachment);
         }

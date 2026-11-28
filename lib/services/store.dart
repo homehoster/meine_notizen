@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
@@ -10,6 +10,7 @@ import 'package:sqflite/sqflite.dart';
 import '../models/note.dart';
 import '../models/saved_view.dart';
 import '../models/space.dart';
+import 'locales.dart';
 
 class LocalData {
   final List<Note> notes;
@@ -455,9 +456,7 @@ class LocalStore {
         for (final row in attachmentRecords) {
           final value = Map<String, Object?>.from(row as Map);
           if (!validNoteIds.contains(value['note_id'])) {
-            throw const FormatException(
-              'Anhang verweist auf eine fehlende Notiz.',
-            );
+            throw FormatException(tr('backup_attachment_orphan'));
           }
           await tx.insert('attachments', value);
         }
@@ -466,9 +465,7 @@ class LocalStore {
         for (final row in pendingRecords) {
           final value = Map<String, Object?>.from(row as Map);
           if (!validNoteIds.contains(value['note_id'])) {
-            throw const FormatException(
-              'Upload verweist auf eine fehlende Notiz.',
-            );
+            throw FormatException(tr('backup_upload_orphan'));
           }
           await tx.insert('pending_attachments', value);
         }
@@ -507,9 +504,7 @@ class LocalStore {
         final item = raw as Map<String, dynamic>;
         final id = pendingIdByPath[item['path']];
         if (id == null) {
-          throw StateError(
-            'Upload-Anhang ist nicht in der lokalen Datenbank registriert.',
-          );
+          throw StateError(tr('backup_pending_unregistered'));
         }
         item['path'] = 'pending:$id';
       }
@@ -524,10 +519,7 @@ class LocalStore {
         final file = File(path);
         final size = await file.length();
         if (size > 100 * 1024 * 1024) {
-          throw FileSystemException(
-            'Ein lokaler Anhang überschreitet 100 MB.',
-            path,
-          );
+          throw FileSystemException(tr('backup_local_attachment_large'), path);
         }
         final entry = 'files/attachment-${value['id']}.bin';
         final checksum = await _fileChecksum(file);
@@ -554,20 +546,14 @@ class LocalStore {
       final path = value['local_path'] as String;
       final file = File(path);
       if (!await file.exists()) {
-        throw FileSystemException(
-          'Ein noch nicht hochgeladener Anhang fehlt; Backup wurde abgebrochen.',
-          path,
-        );
+        throw FileSystemException(tr('backup_pending_missing'), path);
       }
       final id = value['id'] as int;
       final entry = 'files/pending-$id.bin';
       final checksum = await _fileChecksum(file);
       final size = await file.length();
       if (size > 100 * 1024 * 1024) {
-        throw FileSystemException(
-          'Ein ausstehender Anhang überschreitet 100 MB.',
-          path,
-        );
+        throw FileSystemException(tr('backup_pending_attachment_large'), path);
       }
       value['local_path'] = 'pending:$id';
       value['sha256'] = checksum;
@@ -599,7 +585,7 @@ class LocalStore {
       (total, file) => total + (file['size'] as int),
     );
     if (totalBytes > 2 * 1024 * 1024 * 1024) {
-      throw const FormatException('Das Backup wäre größer als 2 GB.');
+      throw FormatException(tr('backup_too_large_future'));
     }
     final manifest = <String, dynamic>{
       'format': 'notiz_app_backup',
@@ -646,7 +632,7 @@ class LocalStore {
   Future<void> importBackup(File archiveFile) async {
     await _queue;
     if (await archiveFile.length() > 2 * 1024 * 1024 * 1024) {
-      throw const FormatException('Das Backup ist größer als 2 GB.');
+      throw FormatException(tr('backup_too_large'));
     }
     final input = InputFileStream(archiveFile.path);
     try {
@@ -658,18 +644,14 @@ class LocalStore {
             entry.name.startsWith('/') ||
             entry.name.contains(r'\') ||
             entry.name.split('/').contains('..')) {
-          throw const FormatException(
-            'Das Backup enthält ungültige Dateipfade.',
-          );
+          throw FormatException(tr('backup_bad_paths'));
         }
         uncompressedSize += entry.size;
         if (uncompressedSize > 2 * 1024 * 1024 * 1024) {
-          throw const FormatException(
-            'Das entpackte Backup ist größer als 2 GB.',
-          );
+          throw FormatException(tr('backup_unpacked_too_large'));
         }
         if (entries.containsKey(entry.name)) {
-          throw const FormatException('Das Backup enthält doppelte Einträge.');
+          throw FormatException(tr('backup_duplicates'));
         }
         entries[entry.name] = entry;
       }
@@ -679,23 +661,17 @@ class LocalStore {
           dataFile == null ||
           manifestFile.size > 1024 * 1024 ||
           dataFile.size > 100 * 1024 * 1024) {
-        throw const FormatException(
-          'Das Backup ist unvollständig oder ungültig.',
-        );
+        throw FormatException(tr('backup_incomplete'));
       }
       final manifest =
           jsonDecode(utf8.decode(manifestFile.content)) as Map<String, dynamic>;
       if (manifest['format'] != 'notiz_app_backup' ||
           manifest['formatVersion'] != 1) {
-        throw const FormatException(
-          'Dieses Backupformat wird nicht unterstützt.',
-        );
+        throw FormatException(tr('backup_format_unsupported'));
       }
       final dataBytes = dataFile.content;
       if (sha256.convert(dataBytes).toString() != manifest['dataSha256']) {
-        throw const FormatException(
-          'Die Daten-Prüfsumme des Backups stimmt nicht.',
-        );
+        throw FormatException(tr('backup_data_checksum'));
       }
       final data = jsonDecode(utf8.decode(dataBytes)) as Map<String, dynamic>;
       if (data['formatVersion'] != 1 ||
@@ -705,7 +681,7 @@ class LocalStore {
           data['spaces'] is! List ||
           data['attachmentRecords'] is! List ||
           data['pendingRecords'] is! List) {
-        throw const FormatException('Die Backupdaten sind ungültig.');
+        throw FormatException(tr('backup_data_invalid'));
       }
 
       final temp = await getTemporaryDirectory();
@@ -732,31 +708,23 @@ class LocalStore {
               id is! int ||
               entryName != expectedName ||
               !listedEntries.add(entryName as String)) {
-            throw const FormatException(
-              'Ein Anhangverweis im Backup ist ungültig.',
-            );
+            throw FormatException(tr('backup_ref_invalid'));
           }
           final entry = entries[entryName];
           if (entry == null ||
               entry.size > 100 * 1024 * 1024 ||
               entry.size != item['size']) {
-            throw const FormatException(
-              'Ein Anhang im Backup fehlt oder ist zu groß.',
-            );
+            throw FormatException(tr('backup_attachment_missing'));
           }
           final file = File(p.join(staging.path, '${table}_$id.bin'));
           await file.writeAsBytes(entry.content, flush: true);
           if (await _fileChecksum(file) != item['sha256']) {
-            throw const FormatException(
-              'Die Prüfsumme eines Anhangs stimmt nicht.',
-            );
+            throw FormatException(tr('backup_attachment_checksum'));
           }
           extracted[entryName] = file;
         }
         if (entries.keys.any((name) => !listedEntries.contains(name))) {
-          throw const FormatException(
-            'Das Backup enthält nicht deklarierte Dateien.',
-          );
+          throw FormatException(tr('backup_undeclared'));
         }
 
         final attachmentDirectory = await attachmentsDirectory();
@@ -767,16 +735,12 @@ class LocalStore {
           final bundlePath = row['local_path'] as String?;
           if (bundlePath != null) {
             if (!bundlePath.startsWith('bundle:')) {
-              throw const FormatException(
-                'Ein Anhangpfad im Backup ist ungültig.',
-              );
+              throw FormatException(tr('backup_attachment_path_invalid'));
             }
             final stagedFile =
                 extracted[bundlePath.substring('bundle:'.length)];
             if (stagedFile == null) {
-              throw const FormatException(
-                'Eine lokale Anhangdatei fehlt im Backup.',
-              );
+              throw FormatException(tr('backup_local_file_missing'));
             }
             final destination = File(
               p.join(
@@ -797,15 +761,11 @@ class LocalStore {
           final row = Map<String, dynamic>.from(raw as Map);
           final id = row['id'] as int;
           if (row['local_path'] != 'pending:$id') {
-            throw const FormatException(
-              'Ein Upload-Pfad im Backup ist ungültig.',
-            );
+            throw FormatException(tr('backup_upload_path_invalid'));
           }
           final stagedFile = extracted['files/pending-$id.bin'];
           if (stagedFile == null) {
-            throw const FormatException(
-              'Ein ausstehender Anhang fehlt im Backup.',
-            );
+            throw FormatException(tr('backup_pending_file_missing'));
           }
           final filename = p.basename(row['filename'] as String);
           final destination = File(
@@ -829,16 +789,12 @@ class LocalStore {
             final pending = rawPending as Map<String, dynamic>;
             final token = pending['path'] as String;
             if (!token.startsWith('pending:')) {
-              throw const FormatException(
-                'Ein Upload-Pfad im Backup ist ungültig.',
-              );
+              throw FormatException(tr('backup_upload_path_invalid'));
             }
             final id = int.tryParse(token.substring('pending:'.length));
             final path = id == null ? null : pendingPathById[id];
             if (path == null) {
-              throw const FormatException(
-                'Ein Upload-Anhang ist nicht zugeordnet.',
-              );
+              throw FormatException(tr('backup_upload_unassigned'));
             }
             pending['path'] = path;
           }

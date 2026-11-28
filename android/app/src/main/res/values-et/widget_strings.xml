@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generiert von apply_fix_v2.dart -->
+<resources>
+    <string name="widget_title">Märkmed</string>
+    <string name="widget_empty">Märkmeid veel pole</string>
+    <string name="widget_actions_title">Minu märkmed</string>
+    <string name="widget_open_app">Ava Minu märkmed</string>
+    <string name="widget_new_note">Uus märge</string>
+    <string name="widget_add_description">Toimingud</string>
+    <string name="widget_empty_note">Tühi märge</string>
+</resources>

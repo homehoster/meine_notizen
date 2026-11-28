@@ -1,0 +1,8 @@
+/* Widget-Texte – sv */
+"widget_title" = "Anteckningar";
+"widget_empty" = "Inga anteckningar än";
+"widget_actions_title" = "Mina anteckningar";
+"widget_open_app" = "Öppna Mina anteckningar";
+"widget_new_note" = "Ny anteckning";
+"widget_add_description" = "Åtgärder";
+"widget_empty_note" = "Tom anteckning";
