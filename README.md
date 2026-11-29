@@ -9,6 +9,13 @@
 ![Platform](https://img.shields.io/badge/Android-Target%3A%20Android%20%26%20iOS-3DDC84?logo=android&logoColor=white)
 ![Memos](https://img.shields.io/badge/Sync-Memos%20(self--hosted)-6c5ce7)
 
+## 📥 Download the App
+
+The latest Android version is available directly from GitHub Releases:
+
+👉 **[Download the latest APK](https://github.com/homehoster/meine_notizen/releases)*
+*
+
 "My Notes" is a note app for Android and iOS. It works **standalone**: all notes are stored locally on the device and are available even without internet. If you run your own instance of **[Memos](https://usememos.com)** (usememos), the app can also **synchronize** with that server.
 
 > ⚠️ **Minimum requirement:** Synchronization only works with **Memos 26.10.0** or later. Older Memos versions are not supported.
