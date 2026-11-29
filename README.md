@@ -2,7 +2,7 @@
 
 **Capture notes quickly – no Markdown knowledge needed, but fully Markdown if you want it.**
 
-**Language:** [🇩🇪 Deutsch](README.de.md) · 🇬🇧 English
+**Language:** [🇩🇪 Deutsch](README.de.md) · [🇬🇧 English](README.md)
 
 ![Flutter](https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white)
