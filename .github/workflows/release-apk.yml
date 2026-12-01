@@ -44,3 +44,4 @@ jobs:
         with:
           files: MeineNotizen_${{ github.ref_name }}.apk
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
