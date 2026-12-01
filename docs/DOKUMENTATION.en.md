@@ -61,6 +61,31 @@ Basic principles:
 
 ### Dart (`lib/`)
 
+```
+lib/
+├── main.dart                 # Entry point, theme, widget links, app lifecycle
+├── models/                   # Data models (note, task, view, space, Markdown parser)
+├── state/                    # AppState: state and settings, coordinates the services
+├── services/                 # Background work
+│   ├── api.dart              #   Memos REST API
+│   ├── sync_service.dart     #   Sending and syncing with the server
+│   ├── backup_service.dart   #   Backup folder, writing, rotation
+│   ├── attachment_service.dart #  Attachment files
+│   ├── widget_service.dart   #   Updating the home screen widget
+│   ├── store.dart            #   Entry point of local storage
+│   └── store/                #   SQLite (schema, LocalStore) and backup format (ZIP)
+├── screens/                  # Screens (home, note, settings)
+├── dialogs/                  # Dialogs (spaces, views, drawing, link note)
+└── widgets/                  # Reusable building blocks
+    ├── home/                 #   Side menu, note card, card preview
+    └── note_editor/          #   Toolbar, search, attachments, location, relations
+
+android/app/src/main/
+├── kotlin/…/                 # MainActivity, widget (provider, service, action dialog)
+├── res/                      # Layouts, colors, themes of the widget
+└── AndroidManifest.xml
+```
+
 | File | Purpose |
 |------|---------|
 | `main.dart` | Entry point. Initializes `AppState` and the widget, builds `MaterialApp` (light/dark/system/paper), processes widget links (`openWidgetUri`) and forwards app lifecycle events to `AppState`. |

@@ -59,6 +59,31 @@ Grundprinzipien:
 
 ### Dart (`lib/`)
 
+```
+lib/
+├── main.dart                 # Einstiegspunkt, Theme, Widget-Links, App-Lebenszyklus
+├── models/                   # Datenmodelle (Notiz, Aufgabe, Ansicht, Bereich, Markdown-Parser)
+├── state/                    # AppState: Zustand und Einstellungen, koordiniert die Services
+├── services/                 # Arbeit im Hintergrund
+│   ├── api.dart              #   Memos-REST-API
+│   ├── sync_service.dart     #   Senden und Abgleichen mit dem Server
+│   ├── backup_service.dart   #   Backup-Ordner, Schreiben, Rotation
+│   ├── attachment_service.dart #  Anhang-Dateien
+│   ├── widget_service.dart   #   Homescreen-Widget aktualisieren
+│   ├── store.dart            #   Einstiegspunkt der lokalen Speicherung
+│   └── store/                #   SQLite (Schema, LocalStore) und Backup-Format (ZIP)
+├── screens/                  # Bildschirme (Startseite, Notiz, Einstellungen)
+├── dialogs/                  # Dialoge (Bereiche, Ansichten, Zeichnen, Notiz verknüpfen)
+└── widgets/                  # Wiederverwendbare Bausteine
+    ├── home/                 #   Seitenmenü, Notizkarte, Kartenvorschau
+    └── note_editor/          #   Werkzeugleiste, Suche, Anhänge, Standort, Verknüpfungen
+
+android/app/src/main/
+├── kotlin/…/                 # MainActivity, Widget (Provider, Service, Aktions-Dialog)
+├── res/                      # Layouts, Farben, Themes des Widgets
+└── AndroidManifest.xml
+```
+
 | Datei | Aufgabe |
 |-------|---------|
 | `main.dart` | Einstiegspunkt. Initialisiert `AppState` und das Widget, baut `MaterialApp` (Hell/Dunkel/System/Papier), verarbeitet Widget-Links (`openWidgetUri`) und leitet App-Lebenszyklus-Ereignisse an `AppState` weiter. |
