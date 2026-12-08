@@ -162,13 +162,26 @@ Editor setup guide: [https://docs.flutter.dev/get-started/editor](https://docs.f
 
 1. Install **Android Studio** ([https://developer.android.com/studio](https://developer.android.com/studio)). It includes the Android SDK.
 2. In Android Studio, under *Settings → Languages & Frameworks → Android SDK → SDK Tools*, install the **Android SDK Command-line Tools**.
-3. Accept the Android licenses:
-
+3. **JDK 17** (or newer) is required for the Gradle build. The JDK bundled with Android Studio is sufficient; alternatively, e.g. [Eclipse Temurin](https://adoptium.net).
+4. for Windows: 
+   1. Define the JAVA path in environment variables
+      1. Under System variables (or User variables), click New....
+         - Variable name: ```JAVA_HOME```
+         - Variable value: ```C:\Program Files\Android\Android Studio\jbr (or your separate JDK path)```
+      2. Find the Path variable in the same list, click Edit -> New, and add ```%JAVA_HOME%\bin```.
+   2. Remove Windows Block for Android.exe and SDK
+      1. **Antivirus Protection:**
+      Move the Android SDK to a standard directory or add the ```Path\to\Android-SDK\``` folder as an exclusion in Windows Security (Virus & threat protection → Exclusions).
+      2. **Smart App Control:** 
+      If the android.exe file in the ```..\Android-SDK\cmdline-tools\latest\bin``` folder is blocked, allow it in Smart App Control.
+5. Connect the Android SDK:
+   ```bash
+   flutter config --android-sdk Path\to\Android-SDK\
    ```
+6. Accept the Android licenses:
+   ```bash
    flutter doctor --android-licenses
    ```
-
-4. **JDK 17** (or newer) is required for the Gradle build. The JDK bundled with Android Studio is sufficient; alternatively, e.g. [Eclipse Temurin](https://adoptium.net).
 
 Official guide: [https://docs.flutter.dev/platform-integration/android/setup](https://docs.flutter.dev/platform-integration/android/setup)
 
