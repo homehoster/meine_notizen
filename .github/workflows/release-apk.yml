@@ -66,12 +66,12 @@ jobs:
             echo "is_new_version=true" >> $GITHUB_OUTPUT
           fi
 
-      - name: Java 17 einrichten
+      - name: Java 21 einrichten
         if: steps.version.outputs.is_new_version == 'true' || github.event_name == 'workflow_dispatch'
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Flutter einrichten
         if: steps.version.outputs.is_new_version == 'true' || github.event_name == 'workflow_dispatch'
