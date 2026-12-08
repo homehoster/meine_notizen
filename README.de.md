@@ -165,8 +165,8 @@ Anleitung zur Editor-Einrichtung: <https://docs.flutter.dev/get-started/editor>
 3. **JDK 17** wird für den Gradle-Build benötigt. Das von Android Studio mitgelieferte JDK reicht; alternativ z. B. [Eclipse Temurin](https://adoptium.net).
 4. für Windows: JAVA-PATH in Umgebungsvariablen definieren
     1. Klicke unter Systemvariablen (oder Benutzervariablen) auf Neu....
-    2.  • Name der Variablen: JAVA_HOME
-        • Wert der Variablen: C:\Program Files\Android\Android Studio\jbr (oder dein separater JDK-Pfad)
+        - Name der Variablen: JAVA_HOME
+        - Wert der Variablen: C:\Program Files\Android\Android Studio\jbr (oder dein separater JDK-Pfad)
     3. Suche in derselben Liste die Variable Path, klicke auf Bearbeiten -> Neu und füge %JAVA_HOME%\bin hinzu.
 6. Android SDK verbinden:
    ```bash
