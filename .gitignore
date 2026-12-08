@@ -12,6 +12,12 @@
 .swiftpm/
 migrate_working_dir/
 
+# Passwort für Android-Keystore-Dateien
+*.jks
+*.p12
+*.keystore
+key.properties
+
 # IntelliJ related
 *.iml
 *.ipr
