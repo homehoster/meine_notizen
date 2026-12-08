@@ -1,5 +1,7 @@
 # Code Documentation – My Notes
 
+**Language:** [🇩🇪 Deutsch](DOKUMENTATION.de.md) · [🇬🇧 English](DOKUMENTATION.en.md)
+
 This page describes **how the app is structured and what it does in detail**. An introduction for users and the setup of the development environment can be found in the **[README](../README.en.md)**.
 
 > ℹ️ Labels in quotation marks, such as „Meine Notizen öffnen“, are the German texts shown in the app. The app is available in several languages; the labels are quoted here as they appear in the German version.
@@ -30,15 +32,17 @@ This page describes **how the app is structured and what it does in detail**. An
 „Meine Notizen“ (“My Notes”) is an **offline-first app**: the source of truth for the user is always the local storage. The connection to a Memos server is optional and runs in the background.
 
 ```
-┌──────────────────────── Flutter (Dart) ────────────────────────┐
-│                                                                │
-│  Screens ──► AppState (Provider) ──► LocalStore  (SQLite)      │
-│  (UI)            │                                             │
-│                  ├──► MemosApi ──► Memos server (REST, Bearer) │
-│                  ├──► HomeWidget ─────────────┐                │
-│                  └──► LogService (log file)   │                │
-└───────────────────────────────────────────────┼────────────────┘
-                                                ▼
+┌───────────────────────── Flutter (Dart) ──────────────────────────┐
+│                                                                   │
+│  Screens ──► AppState (Provider) ──► LocalStore  (SQLite)         │
+│  + widgets       │                                                │
+│  + dialogs       ├──► SyncService ───► MemosApi ──► Memos server  │
+│                  ├──► BackupService ─► BackupArchive (ZIP)        │
+│                  ├──► AttachmentService (attachment files)        │
+│                  ├──► WidgetService ─► HomeWidget ────┐           │
+│                  └──► LogService (log file)            │          │
+└────────────────────────────────────────────────────────┼──────────┘
+                                                         ▼
                        ┌──────────── Android (Kotlin) ───────────┐
                        │ NoteWidgetProvider ► NoteWidgetService  │
                        │ MainActivity (widget links via channel) │
@@ -50,6 +54,8 @@ Basic principles:
 - **One source of truth:** `AppState` holds the list of notes; the screens read it via `provider`.
 - **Markdown as the format:** A note is a single Markdown text (`content`). The list view is only a convenient editing interface on top of it – what is stored is always Markdown.
 - **Local first:** Every change is saved locally first and only then sent to the server (with a delay).
+- **State and work are separate:** `AppState` manages state and settings and coordinates. The actual work (sending, backup, attachment files, widget) is done by small services in `lib/services/`. The public interface of `AppState` stayed the same.
+- **Screens only coordinate:** Large screens are split into building blocks (`lib/widgets/…`) and dialogs (`lib/dialogs/…`).
 
 ---
 
@@ -57,19 +63,94 @@ Basic principles:
 
 ### Dart (`lib/`)
 
+```
+lib/
+├── main.dart                 # Entry point, theme, widget links, app lifecycle
+├── models/                   # Data models (note, task, view, space, Markdown parser)
+├── state/                    # AppState: state and settings, coordinates the services
+├── services/                 # Background work
+│   ├── api.dart              #   Memos REST API
+│   ├── sync_service.dart     #   Sending and syncing with the server
+│   ├── backup_service.dart   #   Backup folder, writing, rotation
+│   ├── attachment_service.dart #  Attachment files
+│   ├── widget_service.dart   #   Updating the home screen widget
+│   ├── store.dart            #   Entry point of local storage
+│   └── store/                #   SQLite (schema, LocalStore) and backup format (ZIP)
+├── screens/                  # Screens (home, note, settings)
+├── dialogs/                  # Dialogs (spaces, views, drawing, link note)
+└── widgets/                  # Reusable building blocks
+    ├── home/                 #   Side menu, note card, card preview
+    └── note_editor/          #   Toolbar, search, attachments, location, relations
+
+android/app/src/main/
+├── kotlin/…/                 # MainActivity, widget (provider, service, action dialog)
+├── res/                      # Layouts, colors, themes of the widget
+└── AndroidManifest.xml
+```
+
 | File | Purpose |
 |------|---------|
-| `main.dart` | Entry point. Initializes `AppState` and the widget, builds `MaterialApp` (light/dark/system, teal colour scheme), processes widget links (`openWidgetUri`) and forwards app lifecycle events to `AppState`. |
-| `models/note.dart` | Data model `Note` including title detection and JSON/server conversion. |
+| `main.dart` | Entry point. Initializes `AppState` and the widget, builds `MaterialApp` (light/dark/system/paper), processes widget links (`openWidgetUri`) and forwards app lifecycle events to `AppState`. |
+| **`models/`** | |
+| `models/note.dart` | Data model `Note` including attachments, location, relations, title detection and JSON/server conversion. |
 | `models/task_doc.dart` | Markdown parser/serializer for lists (`Task`, `TaskSeg`, `TextSeg`), helper functions for tasks and the widget preview (`widgetPreview`). |
-| `state/app_state.dart` | Central state: notes, settings, sync, delayed sending, widget updates. |
+| `models/saved_view.dart`, `models/space.dart` | Local filter view and Memos space. |
+| **`state/`** | |
+| `state/app_state.dart` | Central state: notes, settings, navigation, backup settings. Delegates work to the services and implements `SyncHost` for the `SyncService`. |
+| **`services/`** | |
 | `services/api.dart` | `MemosApi`: HTTP access to the Memos REST API. |
-| `services/store.dart` | `LocalStore`: local SQLite database and offline cache. |
+| `services/sync_service.dart` | `SyncService`: sending notes to the server (delayed, immediately, in bulk), full synchronization, `mergeNotes` (pure merge function). Also contains the `SyncHost` interface. |
+| `services/backup_service.dart` | `BackupService`: choose and check the backup folder, write the ZIP to the folder (Android SAF or file system), rotation `…_1.zip` to `…_n.zip`. |
+| `services/attachment_service.dart` | `AttachmentService`: store attachment files locally (from path, bytes or stream), delete them, load and cache server attachments. |
+| `services/widget_service.dart` | `WidgetService`: create thumbnails for the widget and update the widget. |
+| `services/store.dart` | Entry point of local storage; only exports the files in `services/store/`. |
+| `services/store/local_store.dart` | `LocalStore`: read/write SQLite, sync status, attachment cache. |
+| `services/store/schema.dart` | Database tables and schema version. |
+| `services/store/local_data.dart` | `LocalData`: snapshot returned by `load()`. |
+| `services/store/backup_archive.dart` | `BackupArchive`: ZIP format of the backup (create and import). |
 | `services/log.dart` | `LogService`: optional, size-limited log file; sharing via the system share menu. |
-| `screens/home_screen.dart` | Home screen with note cards, side menu, sync display. |
-| `screens/note_screen.dart` | Note view and editor with toolbar. |
-| `screens/settings_screen.dart` | Server, token, HTTPS switch, appearance, logging. |
+| `services/locales.dart` | Load language files, `tr()` for translating. |
+| **`screens/`** | |
+| `screens/home_screen.dart` | Home screen: title bar with search and sync, banners, list of note cards. |
+| `screens/note_screen.dart` | Note screen: coordinates view, editor, Markdown mode, search and the „+“ menu. |
+| `screens/settings_screen.dart` | Server, token, HTTPS switch, appearance, editing, import & export, logging. |
+| **`widgets/home/`** | |
+| `widgets/home/home_drawer.dart` | Side menu: all notes, archive, spaces, views, tags, settings. |
+| `widgets/home/note_card.dart` | Note card with action menu and status icons; `shareNote`. |
+| `widgets/home/note_preview.dart` | Preview on the card (`NotePreview`, `HomeAttachmentPreview`, `TaskPreview`). |
+| **`widgets/note_editor/`** | |
+| `widgets/note_editor/note_toolbar.dart` | Markdown toolbar. |
+| `widgets/note_editor/note_search_bar.dart` | Search bar and `findSearchMatches`. |
+| `widgets/note_editor/note_attachment_section.dart` | Attachments, pending uploads, image preview. |
+| `widgets/note_editor/note_location_section.dart` | Location row and „add location“. |
+| `widgets/note_editor/note_relation_section.dart` | Linked notes and „link note“. |
+| `widgets/note_editor/note_media_actions.dart` | „+“ menu and media actions (file, image, photo, drawing, markup, audio). |
+| **other `widgets/`** | |
 | `widgets/task_seg_view.dart` | Interactive list (tasks, bullet list, numbered list) in the view. |
+| `widgets/menu_helpers.dart` | `menuLabel`, `visibilityIcon`, `visibilityLabel` (previously duplicated in two screens). |
+| `widgets/show_message.dart` | `showMessage`: SnackBar that only appears while the context is still mounted. |
+| `widgets/markdown_image_blocker.dart`, `widgets/app_version_text.dart`, `widgets/language_section.dart` | Image blocking, version display, language selection. |
+| **`dialogs/`** | |
+| `dialogs/space_dialogs.dart` | Create/edit/delete a space and choose a space for a note. |
+| `dialogs/view_dialogs.dart` | Create/edit a saved view. |
+| `dialogs/drawing_dialog.dart` | Drawing canvas (drawing and „mark image“). |
+| `dialogs/memo_search_dialog.dart` | Search a note to link. |
+
+#### Where do I change what?
+
+| I want to … | File |
+|-------------|------|
+| change **when/how** data is sent to the server | `services/sync_service.dart` |
+| change how server and local state are **merged** | `SyncService.mergeNotes` |
+| change a **backup target** or the rotation | `services/backup_service.dart` |
+| change the **backup format** | `services/store/backup_archive.dart` |
+| add a **table** | `services/store/schema.dart` (and raise the version) |
+| handle **attachment** storage/loading differently | `services/attachment_service.dart` |
+| change the **widget** (thumbnails, update) | `services/widget_service.dart` and the Kotlin files |
+| add an entry to the **„+“ menu** | `widgets/note_editor/note_media_actions.dart` |
+| extend the **toolbar** | `widgets/note_editor/note_toolbar.dart` |
+| change the **side menu** | `widgets/home/home_drawer.dart` |
+| change the **note card** | `widgets/home/note_card.dart`, `note_preview.dart` |
 
 ### Android (`android/app/src/main/`)
 
@@ -157,7 +238,18 @@ A document is split into **segments**:
 
 ## 5. State Management (AppState)
 
-`AppState` is a `ChangeNotifier` and is provided via `provider`.
+`AppState` is a `ChangeNotifier` and is provided via `provider`. It holds the state and coordinates; services do the work:
+
+| Service | What `AppState` uses it for |
+|---------|-----------------------------|
+| `SyncService` | Sending and synchronizing (`sync()`, `pushNow()`, delayed sending) |
+| `BackupService` | Choose/check the backup folder, write a backup |
+| `BackupArchive` | Create and import the ZIP |
+| `AttachmentService` | Store/delete attachment files, load server attachments |
+| `WidgetService` | Update the widget |
+| `LocalStore` | SQLite |
+
+`AppState` implements the `SyncHost` interface (in `sync_service.dart`). Through it the `SyncService` reads and changes state (note list, error, sync flag, spaces) without knowing `AppState` itself. This keeps it independent and easy to test.
 
 **Fields (selection)**
 
@@ -165,7 +257,7 @@ A document is split into **segments**:
 |-------|---------|
 | `baseUrl`, `token` | Credentials. The URL is stored in `shared_preferences`, the token in the Keystore/Keychain. |
 | `configured` | `true` if URL **and** token are set. |
-| `themeMode` | System, light or dark. |
+| `themeSelection` | System, light, dark or paper. |
 | `notes`, `visible` | All notes and the visible, sorted list (pinned first, then most recently changed). |
 | `navigation`, `selectedNotes` | Current main view and filtered notes (all, archive, space, view or tag). |
 | `spaces`, `spacesSupported`, `savedViews` | Spaces loaded from the server and their availability, as well as locally stored views. |
@@ -173,6 +265,7 @@ A document is split into **segments**:
 | `syncing`, `error` | Status and last error message of the synchronization. |
 | `notice` | One-time notice, e.g. when the local file was restored. |
 | `logEnabled` | Logging on/off (default: off). |
+| `automaticBackupsEnabled`, `backupFolderUri`, `backupFolderError`, `backupError` | State of the backup settings. |
 
 **Important methods**
 
@@ -186,16 +279,19 @@ A document is split into **segments**:
 | `archive()` / `restore()` | Archives or restores a note. |
 | `setPinned()` / `assignSpace()` | Changes pin status or Memos space. When changing space, space and visibility are updated together. |
 | `saveView()` / `deleteView()` | Saves or removes a local filter view. |
-| `addPendingAttachment()` / `setLocation()` | Stores media locally for later upload or attaches the current location. |
+| `addPendingAttachment()` / `addPendingBytes()` / `addPendingStream()` / `setLocation()` | Stores media locally for later upload or attaches the current location. |
 | `toggleWidget()` | Adds a note to the widget selection or removes it. |
-| `sync()` | Full synchronization with the server. |
+| `sync()` | Full synchronization with the server (delegates to `SyncService`). |
 | `saveSettings()` / `testConnection()` | Saves credentials or checks the connection. |
 | `clearServerSettings()` | Removes server URL and token; local notes remain. |
+| `chooseBackupFolder()` / `exportBackupNow()` / `importBackup()` | Choose the backup folder, trigger an export, restore a backup. |
 | `onForeground()` / `onBackground()` | Reaction to the app lifecycle (see Section 6). |
 
 ---
 
 ## 6. Synchronization
+
+Synchronization lives in the `SyncService` (`lib/services/sync_service.dart`). `AppState` calls it and provides the state via `SyncHost`.
 
 ### Timing at a Glance
 
@@ -208,17 +304,25 @@ A document is split into **segments**:
 
 If a note is sent while you are still typing, the app sends the newer state again after the idle period.
 
+### Sending a Single Note (`SyncService.push`)
+
+1. New note (`local-…`): create via `POST`, adopt the server ID (including in the widget selection).
+2. Send changed fields (`dirtyFields`) in bulk via `PATCH`: `content`, `pinned`, `state`, `visibility`, `space`, `location`.
+3. Set relations (`relations`).
+4. Upload pending attachments and set the note's attachment list.
+5. If the note changed again in the meantime, the affected field stays marked and the newer state is sent again after the idle period.
+
 ### Flow of `sync()`
 
 1. All notes with `dirty` or `deleted` are sent to the server (`POST` for new, `PATCH` for changed, `DELETE` for deleted).
-2. The note list is loaded from the server (page by page, 200 per page).
-3. **Merging:**
+2. The note list is loaded from the server (page by page, 200 per page), normal and archived.
+3. **Merging** (`SyncService.mergeNotes`, a pure function without network or database):
    - Note only on the server → adopted.
    - Note on both sides and **unchanged** locally → the server state is copied into the existing object (an open editor keeps its reference this way).
    - Note on both sides and **changed/deleted** locally → the local state remains.
    - Local note never sent before → kept.
-   - Unchanged note that no longer exists on the server → removed locally.
-4. Archived and normal notes are merged; the result and the spaces are stored locally.
+   - Note that no longer exists on the server → removed locally (see [Known Limitations](#16-known-limitations)).
+4. The result and the spaces are stored locally.
 
 At start or full sync, the app reads the server version via `GET /api/instance/profile` and checks `GET /api/spaces` independently. Only with `404` or `501` is the Spaces API considered unavailable; the side menu then hides the spaces section. Other server or network errors remain visible as sync errors. The profile version is used for diagnostics and does not replace the API function check.
 
@@ -240,6 +344,15 @@ If an operation fails, the note stays marked as `dirty` (cloud symbol) and is se
 
 The active local offline cache is located in `notiz_app.sqlite` in the app documents folder (`getApplicationDocumentsDirectory`). The database uses WAL, foreign keys and SQL transactions. Earlier `notes.json` data is not migrated automatically.
 
+The code is in the subfolder `lib/services/store/`; `lib/services/store.dart` is only the entry point:
+
+| File | Content |
+|------|---------|
+| `store/local_store.dart` | `LocalStore`: load, save, sync status, attachment cache, cleanup |
+| `store/schema.dart` | Tables and schema version |
+| `store/local_data.dart` | `LocalData` (result of `load()`) |
+| `store/backup_archive.dart` | ZIP format of the backup |
+
 Important tables:
 
 | Table | Content |
@@ -251,11 +364,11 @@ Important tables:
 | `saved_views` / `spaces` / `widget_ids` | Local views, spaces and widget selection |
 | `sync_state` | Instance profile, server version and synchronization metadata |
 
-Attachments are stored as files under `attachments/`. The database only contains metadata and file paths. Attachments no longer assigned to a note, or not used for at least 30 days, are cleaned up regularly. Files waiting for upload are only removed after a successful transfer.
+Attachments are stored as files under `attachments/`. The database only contains metadata and file paths. Attachments no longer assigned to a note, or not used for at least 30 days, are cleaned up regularly. Files waiting for upload are only removed after a successful transfer. File handling (store, delete, load) is done by the `AttachmentService`.
 
 **Writing (`save`)**
 
-Write operations run in a queue. Related changes are replaced within one SQLite transaction. New schema versions are managed through an internal schema version.
+Write operations run in a queue. Related changes are replaced within one SQLite transaction (`LocalStore.writeData`). New schema versions are managed through an internal schema version.
 
 **Loading (`load`)**
 
@@ -264,6 +377,12 @@ Write operations run in a queue. Related changes are replaced within one SQLite 
 Settings (URL, theme, logging) are stored in `shared_preferences`; the token is stored in secure storage.
 
 ### Backup, Export and Import
+
+Two classes share the work:
+
+- **`BackupArchive`** (`store/backup_archive.dart`) knows the **format**: create and import the ZIP, validation, checksums.
+- **`BackupService`** (`backup_service.dart`) knows the **destination**: choose the folder, check the permission, write the file, rotation.
+- `AppState` holds the switch, the chosen folder and error messages.
 
 Export and automatic backups use a versioned ZIP file:
 
@@ -279,7 +398,7 @@ files/
 
 Under **Settings → Import & export** you can select a backup folder, create an immediate export and import a ZIP backup. Android uses SAF with a persistently stored folder grant. On other file systems the file selection URIs are used. The app checks the stored read/write permission and accessibility at start, when returning to the app and before writing. If access is missing, the settings show the reason; selecting the folder again restores the permission. The automatic backup option stays enabled when access is missing. A warning banner on the home screen offers actions to renew folder access or to disable backups; it disappears once access has been restored.
 
-Automatic backups are optional and are created after every local save. Retention can be set to 2 to 10 versions (default: 5). They are named `notiz_app_backup_1.zip` to `notiz_app_backup_n.zip`; `_1` is the newest and `_n` the oldest backup. Manual exports keep a timestamp in the file name.
+Automatic backups are optional and are created after every local save. Retention can be set to 2 to 10 versions (default: 5). They are named `notiz_app_backup_1.zip` to `notiz_app_backup_n.zip`; `_1` is the newest and `_n` the oldest backup. Manual exports keep a timestamp in the file name. During rotation the new backup is first stored as `.tmp` and only renamed to `_1.zip` at the end, so a complete backup always remains.
 An import replaces the local data set but does not change any data on the Memos server. The archive is validated before replacing; invalid archives are rejected.
 
 ---
@@ -311,42 +430,59 @@ Files up to 100 MB are first stored in the app's private storage and then transf
 
 ## 9. Screens
 
-### Home Screen (`home_screen.dart`)
+### Home Screen (`screens/home_screen.dart`)
+
+The home screen is composed of its own building blocks: side menu (`widgets/home/home_drawer.dart`), note card (`widgets/home/note_card.dart`), card preview (`widgets/home/note_preview.dart`) and dialogs (`dialogs/space_dialogs.dart`, `dialogs/view_dialogs.dart`).
 
 - **Note cards:** heading plus preview for each note; completed tasks are hidden. Pinned notes appear at the top.
 - **Side menu:** all notes, archive, (if available) Memos spaces, locally stored views and all tags of normal notes. Space, view and tag lists are each limited to a third of the available menu area and scroll if needed; empty lists take no space.
 - **Stored views:** name, icon and filters for text, tag, pin status, attachments and location. Create, edit and delete via the plus and three-dot menus.
 - **Spaces:** managed via Memos; create, edit and delete in the three-dot menu. Deletion is destructive on the server, so it is confirmed. The menu warns that Memos also deletes all notes in the space.
-- **Note actions:** archive/restore, pin, assign to a space or remove the assignment, and delete.
-- **Symbols on the card:** cloud (not yet synchronized), widget symbol (shown in the widget), menu with the note actions.
+- **Note actions:** archive/restore, pin, assign to a space or remove the assignment, share link, widget selection and delete.
+- **Symbols on the card:** cloud (not yet synchronized), widget symbol (shown in the widget), menu with the note actions, visibility.
 - **Sync:** symbol in the title bar and pull-to-refresh; a progress circle during synchronization.
-- **Banners:** sync errors (with „Erneut“ / “Retry”) and a restore notice (with „OK“).
+- **Banners:** sync errors (with „Erneut“ / “Retry”), a restore notice (with „OK“) and a warning when the backup folder is unusable.
 - **Empty state:** without configuration and without notes, „Server & Token einrichten“ („Set up server & token“) appears.
 - **Side menu:** app icon, „Meine Notizen – für UseMemo“, and at the bottom a compact „Einstellungen“ (“Settings”) row with the app version below.
 - **New note:** floating „+“ button.
 
-### Note (`note_screen.dart`)
+### Note (`screens/note_screen.dart`)
 
-Two modes, switchable at the top:
+The screen coordinates modes, saving and search. The building blocks are in `widgets/note_editor/`:
+
+| Building block | Purpose |
+|----------------|---------|
+| `note_toolbar.dart` | Toolbar of the Markdown mode |
+| `note_search_bar.dart` | Search bar and match search (`findSearchMatches`) |
+| `note_attachment_section.dart` | Attachments, uploads, image preview |
+| `note_location_section.dart` | Location row, „add location“ |
+| `note_relation_section.dart` | Linked notes |
+| `note_media_actions.dart` | „+“ menu and media actions |
+
+Three modes, switchable at the top:
 
 **View**
 
 - Text is shown as Markdown (headings, bold, links …).
 - Lists are **directly editable** (see `TaskSegView`).
 - „+“ button with a choice: add **task**, **bullet list** or **numbered list**. The new entry is appended to the last list of the same type or created as a new list.
-- Further actions via „+“: file, image from gallery, photo, drawing, markup of an image, audio recording and current location. Uploads are queued offline.
+- Further actions via „+“: file, image from gallery, photo, drawing, markup of an image, audio recording, current location and a link to a note. Uploads are queued offline.
 - Attachments are opened within the app. Unknown file types are not executed or passed to an external app; locations open a map link when selected.
 - Links only open if they start with `http`, `https` or `mailto`; other link types are blocked.
 
 **Editor**
 
+- Like the view, but text sections are directly editable.
+
+**Markdown**
+
 - Plain Markdown text in a monospaced font.
 - Toolbar (scrollable): **Undo**, **H1**, **H2**, **Abc** (normal text), **Bold**, **Italic**, **Bullet list**, **Numbered list**, **Task**, **Link**, **Code**, **Quote**.
-- New, empty notes open directly in the editor.
+- New, empty notes open directly in the Markdown mode.
 
 **Saving:** automatic 600 ms after the last change; when leaving, the note is saved and sent immediately. A new note without content is discarded.
 
-**Title bar:** widget selection (symbol) and delete.
+**Title bar:** search in the note, visibility, widget selection and further menu (pin, archive, space).
 
 ### Interactive List (`widgets/task_seg_view.dart`)
 
@@ -356,7 +492,7 @@ Two modes, switchable at the top:
 - **Avoiding duplicates:** when typing in a **new** entry, the app shows up to 4 existing tasks with matching text („Bereits vorhanden – antippen statt neu anlegen“, “Already exists – tap instead of creating a new one”). Tapping one reopens the existing entry (including completed ones, with subtasks) and discards the new one.
 - **Section „Erledigt (n)“ („Done (n)“):** collapsible, only for task lists. Shows completed tasks, including nested ones; tapping the checkbox reopens them.
 
-### Settings (`settings_screen.dart`)
+### Settings (`screens/settings_screen.dart`)
 
 | Element | Function |
 |---------|----------|
@@ -365,7 +501,9 @@ Two modes, switchable at the top:
 | **Access token** | Hidden input (without suggestions and autocorrect). |
 | **Test & save** | Checks the connection and then saves URL and token. |
 | **Delete server URL & token** | After confirmation; local notes remain. |
-| **Appearance** | System / light / dark. |
+| **Language** | System or one of the offered languages. |
+| **Appearance** | System / light / dark / paper. |
+| **Import & export** | Backup folder, automatic backups, retention, export, import. |
 | **Enable logging** | Default: off. |
 | **Share log** | Opens the share menu with a copy of the log file. |
 
@@ -391,17 +529,20 @@ For camera, microphone and location the app requests the platform permission whe
 
 ```
 AppState._updateWidget()
-   ├─ updates the image thumbnail cache if needed
-   └─ HomeWidget.updateWidget('NoteWidgetProvider')
-        └─ NoteWidgetProvider.onUpdate()
-             ├─ connects the list to NoteWidgetService
-             └─ sets the click actions
-                  └─ NoteWidgetService opens notiz_app.sqlite read-only
-                       ├─ reads notes and widget selection from notes / widget_ids
-                       └─ provides title, preview and thumbnail path
+   └─ WidgetService.update(visible, widgetIds)
+        ├─ updates the image thumbnail cache if needed
+        └─ HomeWidget.updateWidget('NoteWidgetProvider')
+             └─ NoteWidgetProvider.onUpdate()
+                  ├─ connects the list to NoteWidgetService
+                  └─ sets the click actions
+                       └─ NoteWidgetService opens notiz_app.sqlite read-only
+                            ├─ reads notes and widget selection from notes / widget_ids
+                            └─ provides title, preview and thumbnail path
 ```
 
 The app and the widget thus use the same local note data. The database remains the only source for notes; the widget does not create a separate JSON copy of the notes. The widget selection is already stored in `widget_ids`. The thumbnail path is only a display cache and contains no note data.
+
+> The widget reads the tables `notes` and `widget_ids` directly. If the schema (`store/schema.dart`) changes, `NoteWidgetService.kt` must be adapted.
 
 ### When Is the Widget Updated?
 
@@ -460,7 +601,7 @@ Only on **app start**, when **returning to the app**, and when **going to the ba
 | Package / application ID | `com.github.homehoster.meine_notizen` |
 | App name | „Meine Notizen“ (“My Notes”) |
 | Java target | 17 |
-| Android Gradle Plugin / Kotlin | 9.1.0 / 2.4.0 (see `settings.gradle.kts`) |
+| Android Gradle Plugin / Kotlin | 9.1.1 / 2.4.0 (see `settings.gradle.kts`) |
 | Permissions | `INTERNET`, `RECORD_AUDIO`, `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` |
 | `allowBackup` | `false` |
 | `usesCleartextTraffic` | `true` (for the optional HTTP mode) |
@@ -492,19 +633,19 @@ The Dart code runs on iOS. Not **yet** implemented:
 | `shared_preferences` | Settings (URL, theme, logging) |
 | `path_provider`, `path` | Storage locations for notes and the log |
 | `home_widget` | Data exchange with the home screen widget |
-| `flutter_markdown` | Rendering Markdown in the view |
+| `flutter_markdown_plus` | Rendering Markdown in the view |
 | `url_launcher` | Opening links |
-| `share_plus` | Sharing the log file |
-| `file_picker` | Selecting files via the system dialog |
+| `share_plus` | Sharing the log file and note links |
+| `file_picker` | Selecting files and folders via the system dialog |
 | `sqflite` | Local SQLite database |
 | `archive` | ZIP export and import |
 | `crypto` | SHA-256 checksums for attachment files |
 | `saf_stream`, `saf_util` | Writing, listing and rotating Android SAF backups |
 | `image_picker` | Selecting images or using the camera |
-| `record`, `audioplayers` | Recording and playing audio |
+| `record` | Recording audio |
+| `open_filex` | Opening attachments with a suitable app |
 | `geolocator` | Location permission and current coordinates |
-
-> ℹ️ `flutter_markdown` is no longer developed by the Flutter team. A successor is `flutter_markdown_plus`.
+| `package_info_plus` | Version display |
 
 ---
 
@@ -513,9 +654,11 @@ The Dart code runs on iOS. Not **yet** implemented:
 - **Conflicts:** No merging of text changes from two devices („last write wins“, see [Section 6](#6-synchronization)).
 - **Changing server:** Local notes refer to the IDs of the previous server. Unsent changes would be lost on a different server. Before switching, all notes should be synchronized and the local notes deleted.
 - **List reformatting:** When editing in the view, the serializer rewrites lists: `*` becomes `-`, numbering is recalculated, indentation is unified to 2 spaces. List-like lines in code blocks are recognized as lists; multi-line list entries (continuation lines) are not supported.
-- **Images:** Images from Markdown (`![](https://…)`) are loaded automatically by the rendering package, including in the cards on the home screen.
+- **Images:** Images from Markdown (`![](https://…)`) are loaded by the rendering package unless the „block Markdown images“ switch in the settings is on (default: blocked).
 - **Server version:** Spaces, archive and chunked uploads require matching endpoints on the Memos instance. Only the Spaces capability is detected automatically; if other endpoints are missing, the sync reports the server error (see [Section 8](#8-memos-api)).
 - **Stored views:** Views are local and are not synchronized between devices or via Memos.
 - **Location:** Location data is platform-specific and requires a permission. Synchronization requires a Memos version that supports the `location` field.
+- **Database access:** `LocalStore.load()` queries attachments, pending attachments and relations separately for each note (N+1), and `writeData()` rewrites all tables on every save. This can become noticeable with very many notes.
+- **Automatic backups:** They are tied to local saving and can therefore be triggered after every change.
 - **Widget:** Android only; updated only when opening and leaving the app.
 - **iOS:** Widget and link handling are still missing (see [Section 14](#14-ios-status)).

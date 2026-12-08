@@ -1,5 +1,7 @@
 # Code-Dokumentation – Meine Notizen
 
+**Sprache:** [🇩🇪 Deutsch](DOKUMENTATION.de.md) · [🇬🇧 English](DOKUMENTATION.en.md)
+
 Diese Seite beschreibt, **wie die App aufgebaut ist und was sie im Detail tut**. Eine Einführung für Anwender und die Einrichtung der Entwicklungsumgebung stehen in der **[README](../README.md)**.
 
 ## Inhaltsverzeichnis
@@ -28,15 +30,17 @@ Diese Seite beschreibt, **wie die App aufgebaut ist und was sie im Detail tut**.
 „Meine Notizen“ ist eine **Offline-first-App**: Die Wahrheit für die Bedienung ist immer der lokale Speicher. Die Verbindung zu einem Memos-Server ist optional und läuft im Hintergrund.
 
 ```
-┌──────────────────────── Flutter (Dart) ────────────────────────┐
-│                                                                │
-│  Screens ──► AppState (Provider) ──► LocalStore  (SQLite)      │
-│  (UI)            │                                             │
-│                  ├──► MemosApi ──► Memos-Server (REST, Bearer) │
-│                  ├──► HomeWidget ─────────────┐                │
-│                  └──► LogService (Logdatei)   │                │
-└───────────────────────────────────────────────┼────────────────┘
-                                                ▼
+┌───────────────────────── Flutter (Dart) ──────────────────────────┐
+│                                                                   │
+│  Screens ──► AppState (Provider) ──► LocalStore  (SQLite)         │
+│  + Widgets       │                                                │
+│  + Dialoge       ├──► SyncService ───► MemosApi ──► Memos-Server  │
+│                  ├──► BackupService ─► BackupArchive (ZIP)        │
+│                  ├──► AttachmentService (Anhang-Dateien)          │
+│                  ├──► WidgetService ─► HomeWidget ────┐           │
+│                  └──► LogService (Logdatei)           │           │
+└───────────────────────────────────────────────────────┼───────────┘
+                                                        ▼
                        ┌──────────── Android (Kotlin) ───────────┐
                        │ NoteWidgetProvider ► NoteWidgetService  │
                        │ MainActivity (Widget-Links per Channel) │
@@ -48,6 +52,8 @@ Grundprinzipien:
 - **Eine Quelle der Wahrheit:** `AppState` hält die Notizliste; die Screens lesen sie über `provider`.
 - **Markdown als Format:** Eine Notiz ist ein einziger Markdown-Text (`content`). Die Listen-Ansicht ist nur eine bequeme Bearbeitungsoberfläche darüber – gespeichert wird immer Markdown.
 - **Lokal zuerst:** Jede Änderung wird zuerst lokal gespeichert und erst danach (verzögert) zum Server gesendet.
+- **Zustand und Arbeit getrennt:** `AppState` verwaltet Zustand und Einstellungen und koordiniert. Die eigentliche Arbeit (Senden, Backup, Anhang-Dateien, Widget) erledigen kleine Services in `lib/services/`. Die öffentliche Schnittstelle von `AppState` ist dabei gleich geblieben.
+- **Screens koordinieren nur:** Große Bildschirme sind in Bausteine (`lib/widgets/…`) und Dialoge (`lib/dialogs/…`) aufgeteilt.
 
 ---
 
@@ -55,19 +61,94 @@ Grundprinzipien:
 
 ### Dart (`lib/`)
 
+```
+lib/
+├── main.dart                 # Einstiegspunkt, Theme, Widget-Links, App-Lebenszyklus
+├── models/                   # Datenmodelle (Notiz, Aufgabe, Ansicht, Bereich, Markdown-Parser)
+├── state/                    # AppState: Zustand und Einstellungen, koordiniert die Services
+├── services/                 # Arbeit im Hintergrund
+│   ├── api.dart              #   Memos-REST-API
+│   ├── sync_service.dart     #   Senden und Abgleichen mit dem Server
+│   ├── backup_service.dart   #   Backup-Ordner, Schreiben, Rotation
+│   ├── attachment_service.dart #  Anhang-Dateien
+│   ├── widget_service.dart   #   Homescreen-Widget aktualisieren
+│   ├── store.dart            #   Einstiegspunkt der lokalen Speicherung
+│   └── store/                #   SQLite (Schema, LocalStore) und Backup-Format (ZIP)
+├── screens/                  # Bildschirme (Startseite, Notiz, Einstellungen)
+├── dialogs/                  # Dialoge (Bereiche, Ansichten, Zeichnen, Notiz verknüpfen)
+└── widgets/                  # Wiederverwendbare Bausteine
+    ├── home/                 #   Seitenmenü, Notizkarte, Kartenvorschau
+    └── note_editor/          #   Werkzeugleiste, Suche, Anhänge, Standort, Verknüpfungen
+
+android/app/src/main/
+├── kotlin/…/                 # MainActivity, Widget (Provider, Service, Aktions-Dialog)
+├── res/                      # Layouts, Farben, Themes des Widgets
+└── AndroidManifest.xml
+```
+
 | Datei | Aufgabe |
 |-------|---------|
-| `main.dart` | Einstiegspunkt. Initialisiert `AppState` und das Widget, baut `MaterialApp` (Hell/Dunkel/System, Farbschema Teal), verarbeitet Widget-Links (`openWidgetUri`) und leitet App-Lebenszyklus-Ereignisse an `AppState` weiter. |
-| `models/note.dart` | Datenmodell `Note` samt Titel-Ermittlung und JSON-/Server-Konvertierung. |
+| `main.dart` | Einstiegspunkt. Initialisiert `AppState` und das Widget, baut `MaterialApp` (Hell/Dunkel/System/Papier), verarbeitet Widget-Links (`openWidgetUri`) und leitet App-Lebenszyklus-Ereignisse an `AppState` weiter. |
+| **`models/`** | |
+| `models/note.dart` | Datenmodell `Note` samt Anhängen, Standort, Relationen, Titel-Ermittlung und JSON-/Server-Konvertierung. |
 | `models/task_doc.dart` | Markdown-Parser/-Serializer für Listen (`Task`, `TaskSeg`, `TextSeg`), Hilfsfunktionen für Aufgaben und die Widget-Vorschau (`widgetPreview`). |
-| `state/app_state.dart` | Zentraler Zustand: Notizen, Einstellungen, Sync, verzögertes Senden, Widget-Aktualisierung. |
+| `models/saved_view.dart`, `models/space.dart` | Lokale Filteransicht und Memos-Bereich. |
+| **`state/`** | |
+| `state/app_state.dart` | Zentraler Zustand: Notizen, Einstellungen, Navigation, Backup-Einstellungen. Delegiert Arbeit an die Services und implementiert `SyncHost` für den `SyncService`. |
+| **`services/`** | |
 | `services/api.dart` | `MemosApi`: HTTP-Zugriff auf die Memos-REST-API. |
-| `services/store.dart` | `LocalStore`: lokale SQLite-Datenbank und Offline-Cache. |
+| `services/sync_service.dart` | `SyncService`: Notizen zum Server senden (verzögert, sofort, gesammelt), vollständiger Abgleich, `mergeNotes` (reine Zusammenführungsfunktion). Enthält auch die Schnittstelle `SyncHost`. |
+| `services/backup_service.dart` | `BackupService`: Backup-Ordner wählen und prüfen, ZIP in den Ordner schreiben (Android SAF oder Dateisystem), Rotation `…_1.zip` bis `…_n.zip`. |
+| `services/attachment_service.dart` | `AttachmentService`: Anhang-Dateien lokal ablegen (aus Pfad, Bytes oder Stream), löschen, Server-Anhänge laden und zwischenspeichern. |
+| `services/widget_service.dart` | `WidgetService`: Thumbnails für das Widget erzeugen und das Widget aktualisieren. |
+| `services/store.dart` | Einstiegspunkt der lokalen Speicherung; exportiert nur die Dateien aus `services/store/`. |
+| `services/store/local_store.dart` | `LocalStore`: SQLite lesen/schreiben, Sync-Status, Anhang-Cache. |
+| `services/store/schema.dart` | Tabellen der Datenbank und Schema-Version. |
+| `services/store/local_data.dart` | `LocalData`: Momentaufnahme, die `load()` liefert. |
+| `services/store/backup_archive.dart` | `BackupArchive`: ZIP-Format des Backups (erzeugen und importieren). |
 | `services/log.dart` | `LogService`: optionale, begrenzte Logdatei; Teilen über das System-Teilen-Menü. |
-| `screens/home_screen.dart` | Startseite mit Notizkarten, Seitenmenü, Sync-Anzeige. |
-| `screens/note_screen.dart` | Notizansicht und Editor mit Werkzeugleiste. |
-| `screens/settings_screen.dart` | Server, Token, HTTPS-Schalter, Darstellung, Logging. |
+| `services/locales.dart` | Sprachdateien laden, `tr()` zum Übersetzen. |
+| **`screens/`** | |
+| `screens/home_screen.dart` | Startseite: Titelleiste mit Suche und Sync, Banner, Liste der Notizkarten. |
+| `screens/note_screen.dart` | Notizbildschirm: koordiniert Ansicht, Editor, Markdown-Modus, Suche und „+“-Menü. |
+| `screens/settings_screen.dart` | Server, Token, HTTPS-Schalter, Darstellung, Bearbeiten, Im- und Export, Logging. |
+| **`widgets/home/`** | |
+| `widgets/home/home_drawer.dart` | Seitenmenü: Alle Notizen, Archiv, Bereiche, Ansichten, Tags, Einstellungen. |
+| `widgets/home/note_card.dart` | Notizkarte mit Aktionsmenü und Statussymbolen; `shareNote`. |
+| `widgets/home/note_preview.dart` | Vorschau auf der Karte (`NotePreview`, `HomeAttachmentPreview`, `TaskPreview`). |
+| **`widgets/note_editor/`** | |
+| `widgets/note_editor/note_toolbar.dart` | Markdown-Werkzeugleiste. |
+| `widgets/note_editor/note_search_bar.dart` | Suchleiste und `findSearchMatches`. |
+| `widgets/note_editor/note_attachment_section.dart` | Anhänge, ausstehende Uploads, Bildvorschau. |
+| `widgets/note_editor/note_location_section.dart` | Standort-Zeile und „Standort hinzufügen“. |
+| `widgets/note_editor/note_relation_section.dart` | Verknüpfte Notizen und „Notiz verknüpfen“. |
+| `widgets/note_editor/note_media_actions.dart` | „+“-Menü und Medien-Aktionen (Datei, Bild, Foto, Zeichnung, Markierung, Audio). |
+| **weitere `widgets/`** | |
 | `widgets/task_seg_view.dart` | Interaktive Liste (Aufgaben, Aufzählung, Nummerierung) in der Ansicht. |
+| `widgets/menu_helpers.dart` | `menuLabel`, `visibilityIcon`, `visibilityLabel` (früher doppelt in zwei Screens). |
+| `widgets/show_message.dart` | `showMessage`: SnackBar, die nur bei noch vorhandenem Context erscheint. |
+| `widgets/markdown_image_blocker.dart`, `widgets/app_version_text.dart`, `widgets/language_section.dart` | Bild-Sperre, Versionsanzeige, Sprachauswahl. |
+| **`dialogs/`** | |
+| `dialogs/space_dialogs.dart` | Bereich anlegen/bearbeiten/löschen und Bereich für eine Notiz wählen. |
+| `dialogs/view_dialogs.dart` | Gespeicherte Ansicht anlegen/bearbeiten. |
+| `dialogs/drawing_dialog.dart` | Zeichenfläche (Zeichnung und „Bild markieren“). |
+| `dialogs/memo_search_dialog.dart` | Notiz zum Verknüpfen suchen. |
+
+#### Wo ändere ich was?
+
+| Ich möchte … | Datei |
+|--------------|-------|
+| ändern, **wann/wie** zum Server gesendet wird | `services/sync_service.dart` |
+| die **Zusammenführung** von Server- und lokalem Stand ändern | `SyncService.mergeNotes` |
+| ein **Backup-Ziel** oder die Rotation ändern | `services/backup_service.dart` |
+| das **Backup-Format** ändern | `services/store/backup_archive.dart` |
+| eine **Tabelle** ergänzen | `services/store/schema.dart` (und Version erhöhen) |
+| **Anhänge** speichern/laden anders behandeln | `services/attachment_service.dart` |
+| das **Widget** (Thumbnails, Aktualisierung) ändern | `services/widget_service.dart` und Kotlin-Dateien |
+| einen Eintrag im **„+“-Menü** ergänzen | `widgets/note_editor/note_media_actions.dart` |
+| die **Werkzeugleiste** erweitern | `widgets/note_editor/note_toolbar.dart` |
+| das **Seitenmenü** ändern | `widgets/home/home_drawer.dart` |
+| die **Notizkarte** ändern | `widgets/home/note_card.dart`, `note_preview.dart` |
 
 ### Android (`android/app/src/main/`)
 
@@ -155,7 +236,18 @@ Ein Dokument wird in **Segmente** zerlegt:
 
 ## 5. Zustandsverwaltung (AppState)
 
-`AppState` ist ein `ChangeNotifier` und wird über `provider` bereitgestellt.
+`AppState` ist ein `ChangeNotifier` und wird über `provider` bereitgestellt. Er hält den Zustand und koordiniert; die Arbeit machen Services:
+
+| Service | Wofür `AppState` ihn nutzt |
+|---------|----------------------------|
+| `SyncService` | Senden und Synchronisieren (`sync()`, `pushNow()`, verzögertes Senden) |
+| `BackupService` | Backup-Ordner wählen/prüfen, Backup schreiben |
+| `BackupArchive` | ZIP erzeugen und importieren |
+| `AttachmentService` | Anhang-Dateien ablegen/löschen, Server-Anhänge laden |
+| `WidgetService` | Widget aktualisieren |
+| `LocalStore` | SQLite |
+
+`AppState` implementiert die Schnittstelle `SyncHost` (in `sync_service.dart`). Darüber liest und ändert der `SyncService` den Zustand (Notizliste, Fehler, Sync-Flag, Bereiche), ohne `AppState` selbst zu kennen. Das macht ihn unabhängig und einfach testbar.
 
 **Felder (Auswahl)**
 
@@ -163,7 +255,7 @@ Ein Dokument wird in **Segmente** zerlegt:
 |------|-----------|
 | `baseUrl`, `token` | Zugangsdaten. Die URL liegt in `shared_preferences`, der Token im Keystore/Keychain. |
 | `configured` | `true`, wenn URL **und** Token gesetzt sind. |
-| `themeMode` | System, Hell oder Dunkel. |
+| `themeSelection` | System, Hell, Dunkel oder Papier. |
 | `notes`, `visible` | Alle Notizen bzw. die sichtbare, sortierte Liste (angeheftet zuerst, dann zuletzt geändert). |
 | `navigation`, `selectedNotes` | Aktuelle Hauptansicht und gefilterte Notizen (Alle, Archiv, Bereich, Ansicht oder Tag). |
 | `spaces`, `spacesSupported`, `savedViews` | Vom Server geladene Bereiche und deren Verfügbarkeit sowie lokal gespeicherte Ansichten. |
@@ -171,6 +263,7 @@ Ein Dokument wird in **Segmente** zerlegt:
 | `syncing`, `error` | Status und letzte Fehlermeldung der Synchronisation. |
 | `notice` | Einmaliger Hinweis, z. B. wenn die lokale Datei wiederhergestellt wurde. |
 | `logEnabled` | Logging an/aus (Standard: aus). |
+| `automaticBackupsEnabled`, `backupFolderUri`, `backupFolderError`, `backupError` | Zustand der Backup-Einstellungen. |
 
 **Wichtige Methoden**
 
@@ -184,16 +277,19 @@ Ein Dokument wird in **Segmente** zerlegt:
 | `archive()` / `restore()` | Archiviert bzw. stellt eine Notiz wieder her. |
 | `setPinned()` / `assignSpace()` | Ändert Anheftstatus bzw. Memos-Bereich. Beim Bereichswechsel werden Bereich und Sichtbarkeit gemeinsam aktualisiert. |
 | `saveView()` / `deleteView()` | Speichert oder entfernt eine lokale Filteransicht. |
-| `addPendingAttachment()` / `setLocation()` | Speichert Medien lokal für den späteren Upload bzw. hängt den aktuellen Standort an. |
+| `addPendingAttachment()` / `addPendingBytes()` / `addPendingStream()` / `setLocation()` | Speichert Medien lokal für den späteren Upload bzw. hängt den aktuellen Standort an. |
 | `toggleWidget()` | Nimmt eine Notiz in die Widget-Auswahl auf bzw. entfernt sie. |
-| `sync()` | Vollständiger Abgleich mit dem Server. |
+| `sync()` | Vollständiger Abgleich mit dem Server (delegiert an `SyncService`). |
 | `saveSettings()` / `testConnection()` | Zugangsdaten speichern bzw. Verbindung prüfen. |
 | `clearServerSettings()` | Entfernt Server-URL und Token; lokale Notizen bleiben. |
+| `chooseBackupFolder()` / `exportBackupNow()` / `importBackup()` | Backup-Ordner wählen, Export auslösen, Backup einspielen. |
 | `onForeground()` / `onBackground()` | Reaktion auf den App-Lebenszyklus (siehe Abschnitt 6). |
 
 ---
 
 ## 6. Synchronisation
+
+Die Synchronisation liegt im `SyncService` (`lib/services/sync_service.dart`). `AppState` ruft ihn auf und stellt ihm über `SyncHost` den Zustand bereit.
 
 ### Zeitpunkte im Überblick
 
@@ -206,17 +302,25 @@ Ein Dokument wird in **Segmente** zerlegt:
 
 Wird eine Notiz gesendet, während du weitertippst, sendet die App den neueren Stand nach der Ruhezeit erneut.
 
+### Einzelne Notiz senden (`SyncService.push`)
+
+1. Neue Notiz (`local-…`): per `POST` anlegen, Server-ID übernehmen (auch in der Widget-Auswahl).
+2. Geänderte Felder (`dirtyFields`) gesammelt per `PATCH` senden: `content`, `pinned`, `state`, `visibility`, `space`, `location`.
+3. Verknüpfungen (`relations`) setzen.
+4. Ausstehende Anhänge hochladen und die Anhangliste der Notiz setzen.
+5. Wurde die Notiz währenddessen erneut geändert, bleibt das betroffene Feld markiert und der neuere Stand wird nach der Ruhezeit erneut gesendet.
+
 ### Ablauf von `sync()`
 
 1. Alle Notizen mit `dirty` oder `deleted` werden zum Server gesendet (`POST` für neue, `PATCH` für geänderte, `DELETE` für gelöschte).
-2. Die Notizliste wird vom Server geladen (seitenweise, 200 pro Seite).
-3. **Zusammenführen:**
+2. Die Notizliste wird vom Server geladen (seitenweise, 200 pro Seite), normale und archivierte.
+3. **Zusammenführen** (`SyncService.mergeNotes`, eine reine Funktion ohne Netzwerk und Datenbank):
    - Notiz nur auf dem Server → wird übernommen.
    - Notiz auf beiden Seiten und lokal **unverändert** → der Serverstand wird in das vorhandene Objekt übernommen (ein geöffneter Editor behält so seine Referenz).
    - Notiz auf beiden Seiten und lokal **geändert/gelöscht** → der lokale Stand bleibt.
    - Lokale, noch nie gesendete Notiz → bleibt erhalten.
-   - Unveränderte Notiz, die auf dem Server nicht mehr existiert → wird lokal entfernt.
-4. Archivierte und normale Notizen werden zusammengeführt; Ergebnis und Bereiche werden lokal gespeichert.
+   - Notiz, die auf dem Server nicht mehr existiert → wird lokal entfernt (siehe [Bekannte Einschränkungen](#16-bekannte-einschränkungen)).
+4. Ergebnis und Bereiche werden lokal gespeichert.
 
 Beim Start bzw. vollständigen Sync liest die App die Serverversion über `GET /api/instance/profile` und prüft unabhängig davon `GET /api/spaces`. Nur bei `404` oder `501` gilt die Spaces-API als nicht verfügbar; dann blendet das Seitenmenü den Bereichsabschnitt aus. Andere Server- oder Netzwerkfehler bleiben als Sync-Fehler sichtbar. Die Profilversion dient der Diagnose und ersetzt den API-Funktionstest nicht.
 
@@ -240,6 +344,15 @@ Der aktive lokale Offline-Cache liegt in `notiz_app.sqlite` im App-Dokumentenord
 (`getApplicationDocumentsDirectory`). Die Datenbank verwendet WAL, Fremdschlüssel und
 SQL-Transaktionen. Frühere `notes.json`-Bestände werden nicht automatisch übernommen.
 
+Der Code liegt im Unterordner `lib/services/store/`; `lib/services/store.dart` ist nur der Einstiegspunkt:
+
+| Datei | Inhalt |
+|-------|--------|
+| `store/local_store.dart` | `LocalStore`: Laden, Speichern, Sync-Status, Anhang-Cache, Aufräumen |
+| `store/schema.dart` | Tabellen und Schema-Version |
+| `store/local_data.dart` | `LocalData` (Ergebnis von `load()`) |
+| `store/backup_archive.dart` | ZIP-Format des Backups |
+
 Wichtige Tabellen:
 
 | Tabelle | Inhalt |
@@ -254,12 +367,12 @@ Wichtige Tabellen:
 Anhänge liegen unter `attachments/` als Dateien. Die Datenbank enthält nur Metadaten
 und Dateipfade. Nicht mehr zugeordnete oder mindestens 30 Tage nicht verwendete
 Anhänge werden regelmäßig bereinigt. Hochzuladende Dateien werden erst nach erfolgreicher
-Übertragung entfernt.
+Übertragung entfernt. Die Dateiarbeit (ablegen, löschen, laden) übernimmt der `AttachmentService`.
 
 **Schreiben (`save`)**
 
 Schreibvorgänge laufen in einer Warteschlange. Zusammengehörige Änderungen werden
-in einer SQLite-Transaktion ersetzt. Neue Schemainstanzen werden über eine interne
+in einer SQLite-Transaktion ersetzt (`LocalStore.writeData`). Neue Schemainstanzen werden über eine interne
 Schema-Version verwaltet.
 
 **Laden (`load`)**
@@ -270,6 +383,12 @@ Einstellungen (URL, Design, Logging) liegen in `shared_preferences`, der Token
 im sicheren Speicher.
 
 ### Backup, Export und Import
+
+Zwei Klassen teilen sich die Arbeit:
+
+- **`BackupArchive`** (`store/backup_archive.dart`) kennt das **Format**: ZIP erzeugen und importieren, prüfen, Prüfsummen.
+- **`BackupService`** (`backup_service.dart`) kennt den **Zielort**: Ordner wählen, Berechtigung prüfen, Datei schreiben, Rotation.
+- `AppState` hält Schalter, gewählten Ordner und Fehlermeldungen.
 
 Export und automatische Sicherungen verwenden eine versionierte ZIP-Datei:
 
@@ -303,7 +422,9 @@ Automatische Backups sind optional und werden nach jedem lokalen Speichern
 erstellt. Die Aufbewahrung ist auf 2 bis 10 Versionen einstellbar (Standard: 5).
 Sie heißen `notiz_app_backup_1.zip` bis `notiz_app_backup_n.zip`;
 `_1` ist das neueste und `_n` das älteste Backup. Manuelle Exporte behalten
-einen Zeitstempel im Dateinamen.
+einen Zeitstempel im Dateinamen. Bei der Rotation wird das neue Backup zuerst als
+`.tmp` abgelegt und erst am Ende zu `_1.zip` umbenannt, damit immer ein vollständiges
+Backup erhalten bleibt.
 Ein Import ersetzt den lokalen Datenbestand, ändert aber keine Daten auf dem
 Memos-Server. Er wird vor dem Ersetzen geprüft; ungültige Archive werden
 abgewiesen.
@@ -337,42 +458,59 @@ Dateien mit maximal 100 MB werden zuerst im privaten App-Speicher abgelegt und d
 
 ## 9. Bildschirme
 
-### Startseite (`home_screen.dart`)
+### Startseite (`screens/home_screen.dart`)
+
+Die Startseite setzt sich aus eigenen Bausteinen zusammen: Seitenmenü (`widgets/home/home_drawer.dart`), Notizkarte (`widgets/home/note_card.dart`), Kartenvorschau (`widgets/home/note_preview.dart`) und Dialoge (`dialogs/space_dialogs.dart`, `dialogs/view_dialogs.dart`).
 
 - **Notizkarten:** Pro Notiz Überschrift plus Vorschau; erledigte Aufgaben sind ausgeblendet. Angeheftete Notizen stehen oben.
 - **Seitenmenü:** Alle Notizen, Archiv, (falls verfügbar) Memos-Bereiche, lokale gespeicherte Ansichten und alle Tags normaler Notizen. Bereich-, Ansichts- und Tag-Listen sind jeweils auf ein Drittel der verfügbaren Menüfläche begrenzt und bei Bedarf scrollbar; leere Listen belegen keinen Listenplatz.
 - **Gespeicherte Ansichten:** Name, Symbol und Filter für Text, Tag, Anheftstatus, Anhänge und Standort. Erstellen, Bearbeiten und Löschen über das Plus- bzw. Drei-Punkte-Menü.
 - **Bereiche:** Über Memos verwaltet; Erstellen, Bearbeiten und Löschen im Drei-Punkte-Menü. Das Löschen ist serverseitig destruktiv und wird deshalb bestätigt. Das Menü weist darauf hin, dass Memos damit auch alle Bereichsnotizen löscht.
-- **Notizaktionen:** Archivieren/Wiederherstellen, Anheften, einem Bereich zuordnen bzw. Zuordnung entfernen und Löschen.
-- **Symbole an der Karte:** Wolke (noch nicht synchronisiert), Widget-Symbol (im Widget angezeigt), Menü mit den Notizaktionen.
+- **Notizaktionen:** Archivieren/Wiederherstellen, Anheften, einem Bereich zuordnen bzw. Zuordnung entfernen, Link teilen, Widget-Auswahl und Löschen.
+- **Symbole an der Karte:** Wolke (noch nicht synchronisiert), Widget-Symbol (im Widget angezeigt), Menü mit den Notizaktionen, Sichtbarkeit.
 - **Sync:** Symbol in der Titelleiste und Ziehen nach unten; während des Abgleichs ein Fortschrittskreis.
-- **Banner:** Sync-Fehler (mit „Erneut“) und Hinweis zur Wiederherstellung (mit „OK“).
+- **Banner:** Sync-Fehler (mit „Erneut“), Hinweis zur Wiederherstellung (mit „OK“) und Warnung bei nicht nutzbarem Backup-Ordner.
 - **Leerer Zustand:** Ohne Konfiguration und ohne Notizen erscheint „Server & Token einrichten“.
 - **Seitenmenü:** App-Symbol, „Meine Notizen – für UseMemo“, unten eine kompakte Zeile „Einstellungen“ mit App-Version darunter.
 - **Neue Notiz:** Schwebender „+“-Knopf.
 
-### Notiz (`note_screen.dart`)
+### Notiz (`screens/note_screen.dart`)
 
-Zwei Modi, umschaltbar oben:
+Der Bildschirm koordiniert Modi, Speichern und Suche. Die Bausteine liegen in `widgets/note_editor/`:
+
+| Baustein | Aufgabe |
+|----------|---------|
+| `note_toolbar.dart` | Werkzeugleiste des Markdown-Modus |
+| `note_search_bar.dart` | Suchleiste und Treffersuche (`findSearchMatches`) |
+| `note_attachment_section.dart` | Anhänge, Uploads, Bildvorschau |
+| `note_location_section.dart` | Standort-Zeile, „Standort hinzufügen“ |
+| `note_relation_section.dart` | Verknüpfte Notizen |
+| `note_media_actions.dart` | „+“-Menü und Medien-Aktionen |
+
+Drei Modi, umschaltbar oben:
 
 **Ansicht**
 
 - Text wird als Markdown dargestellt (Überschriften, fett, Links …).
 - Listen sind **direkt bearbeitbar** (siehe `TaskSegView`).
 - „+“-Knopf mit Auswahl: **Aufgabe**, **Aufzählung** oder **Nummerierung** hinzufügen. Der neue Eintrag wird an die letzte Liste gleichen Typs angehängt oder als neue Liste angelegt.
-- Weitere Aktionen über „+“: Datei, Bild aus Galerie, Foto, Zeichnung, Bild markieren, Audioaufnahme und aktueller Standort. Uploads werden offline vorgemerkt.
+- Weitere Aktionen über „+“: Datei, Bild aus Galerie, Foto, Zeichnung, Bild markieren, Audioaufnahme, aktueller Standort und Verknüpfung zu einer Notiz. Uploads werden offline vorgemerkt.
 - Anhänge werden innerhalb der App geöffnet. Unbekannte Dateitypen werden nicht ausgeführt oder an eine externe App übergeben; Standorte öffnen bei Auswahl einen Kartenlink.
 - Links öffnen nur, wenn sie mit `http`, `https` oder `mailto` beginnen; andere Link-Arten werden blockiert.
 
 **Editor**
 
+- Wie die Ansicht, aber Textabschnitte sind direkt bearbeitbar.
+
+**Markdown**
+
 - Reiner Markdown-Text in Festbreitenschrift.
 - Werkzeugleiste (scrollbar): **Rückgängig**, **H1**, **H2**, **Abc** (normaler Text), **Fett**, **Kursiv**, **Aufzählung**, **Nummerierung**, **Aufgabe**, **Link**, **Code**, **Zitat**.
-- Neue, leere Notizen öffnen direkt im Editor.
+- Neue, leere Notizen öffnen direkt im Markdown-Modus.
 
 **Speichern:** automatisch 600 ms nach der letzten Änderung; beim Verlassen wird sofort gesichert und gesendet. Eine neue Notiz ohne Inhalt wird verworfen.
 
-**Titelleiste:** Widget-Auswahl (Symbol) und Löschen.
+**Titelleiste:** Suche in der Notiz, Sichtbarkeit, Widget-Auswahl und weiteres Menü (Anheften, Archivieren, Bereich).
 
 ### Interaktive Liste (`widgets/task_seg_view.dart`)
 
@@ -382,7 +520,7 @@ Zwei Modi, umschaltbar oben:
 - **Duplikate vermeiden:** Beim Tippen in einem **neuen** Eintrag zeigt die App bis zu 4 vorhandene Aufgaben mit passendem Text („Bereits vorhanden – antippen statt neu anlegen“). Ein Tipp öffnet den vorhandenen Eintrag wieder (auch erledigte, mit Unteraufgaben) und verwirft den neuen.
 - **Bereich „Erledigt (n)“:** Einklappbar, nur bei Aufgabenlisten. Zeigt erledigte Aufgaben, auch verschachtelte; ein Tipp auf die Checkbox öffnet sie wieder.
 
-### Einstellungen (`settings_screen.dart`)
+### Einstellungen (`screens/settings_screen.dart`)
 
 | Element | Funktion |
 |---------|----------|
@@ -391,7 +529,9 @@ Zwei Modi, umschaltbar oben:
 | **Access Token** | Verdeckte Eingabe (ohne Vorschläge und Autokorrektur). |
 | **Testen & speichern** | Prüft die Verbindung und speichert dann URL und Token. |
 | **Server-URL & Token löschen** | Nach Rückfrage; lokale Notizen bleiben erhalten. |
-| **Darstellung** | System / Hell / Dunkel. |
+| **Sprache** | System oder eine der angebotenen Sprachen. |
+| **Darstellung** | System / Hell / Dunkel / Papier. |
+| **Im- und Export** | Backup-Ordner, automatische Backups, Aufbewahrung, Export, Import. |
 | **Logging aktivieren** | Standard: aus. |
 | **Log teilen** | Öffnet das Teilen-Menü mit einer Kopie der Logdatei. |
 
@@ -417,20 +557,23 @@ Für Kamera, Mikrofon und Standort fragt die App bei Bedarf die Plattformberecht
 
 ```
 AppState._updateWidget()
-   ├─ aktualisiert bei Bedarf den Bild-Thumbnail-Cache
-   └─ HomeWidget.updateWidget('NoteWidgetProvider')
-        └─ NoteWidgetProvider.onUpdate()
-             ├─ verbindet die Liste mit NoteWidgetService
-             └─ setzt Klick-Aktionen
-                  └─ NoteWidgetService öffnet notiz_app.sqlite nur lesend
-                       ├─ liest Notizen und Widget-Auswahl aus notes / widget_ids
-                       └─ liefert Titel, Vorschau und Thumbnail-Pfad
+   └─ WidgetService.update(visible, widgetIds)
+        ├─ aktualisiert bei Bedarf den Bild-Thumbnail-Cache
+        └─ HomeWidget.updateWidget('NoteWidgetProvider')
+             └─ NoteWidgetProvider.onUpdate()
+                  ├─ verbindet die Liste mit NoteWidgetService
+                  └─ setzt Klick-Aktionen
+                       └─ NoteWidgetService öffnet notiz_app.sqlite nur lesend
+                            ├─ liest Notizen und Widget-Auswahl aus notes / widget_ids
+                            └─ liefert Titel, Vorschau und Thumbnail-Pfad
 ```
 
 App und Widget verwenden so denselben lokalen Notizbestand. Die Datenbank bleibt
 die einzige Quelle für Notizen; das Widget legt keine separate JSON-Notizkopie an.
 Die Widget-Auswahl ist bereits in `widget_ids` gespeichert. Der Thumbnail-Pfad ist
 nur ein Anzeige-Cache und enthält keine Notizdaten.
+
+> Das Widget liest die Tabellen `notes` und `widget_ids` direkt. Ändert sich das Schema (`store/schema.dart`), muss `NoteWidgetService.kt` angepasst werden.
 
 ### Wann wird das Widget aktualisiert?
 
@@ -489,7 +632,7 @@ Nur beim **App-Start**, beim **Zurückkehren in die App** und beim **Wechsel in 
 | Paket / Application ID | `com.github.homehoster.meine_notizen` |
 | App-Name | „Meine Notizen“ |
 | Java-Ziel | 17 |
-| Android Gradle Plugin / Kotlin | 9.1.0 / 2.4.0 (siehe `settings.gradle.kts`) |
+| Android Gradle Plugin / Kotlin | 9.1.1 / 2.4.0 (siehe `settings.gradle.kts`) |
 | Berechtigungen | `INTERNET`, `RECORD_AUDIO`, `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` |
 | `allowBackup` | `false` |
 | `usesCleartextTraffic` | `true` (für den optionalen HTTP-Modus) |
@@ -521,19 +664,19 @@ Der Dart-Code läuft auf iOS. Noch **nicht** umgesetzt:
 | `shared_preferences` | Einstellungen (URL, Design, Logging) |
 | `path_provider`, `path` | Speicherorte für Notizen und Log |
 | `home_widget` | Datenaustausch mit dem Homescreen-Widget |
-| `flutter_markdown` | Darstellung von Markdown in der Ansicht |
+| `flutter_markdown_plus` | Darstellung von Markdown in der Ansicht |
 | `url_launcher` | Öffnen von Links |
-| `share_plus` | Teilen der Logdatei |
-| `file_picker` | Dateien über den Systemdialog auswählen |
+| `share_plus` | Teilen der Logdatei und von Notiz-Links |
+| `file_picker` | Dateien und Ordner über den Systemdialog auswählen |
 | `sqflite` | Lokale SQLite-Datenbank |
 | `archive` | ZIP-Export und -Import |
 | `crypto` | SHA-256-Prüfsummen für Anhangdateien |
 | `saf_stream`, `saf_util` | Schreiben, Auflisten und Rotieren von Android-SAF-Backups |
 | `image_picker` | Bilder auswählen bzw. Kamera verwenden |
-| `record`, `audioplayers` | Audio aufnehmen und wiedergeben |
+| `record` | Audio aufnehmen |
+| `open_filex` | Anhänge mit einer passenden App öffnen |
 | `geolocator` | Standortberechtigung und aktuelle Koordinaten |
-
-> ℹ️ `flutter_markdown` wird vom Flutter-Team nicht mehr weiterentwickelt. Eine Alternative ist der Nachfolger `flutter_markdown_plus`.
+| `package_info_plus` | Versionsanzeige |
 
 ---
 
@@ -542,9 +685,11 @@ Der Dart-Code läuft auf iOS. Noch **nicht** umgesetzt:
 - **Konflikte:** Kein Zusammenführen von Textänderungen zweier Geräte („Last write wins“, siehe [Abschnitt 6](#6-synchronisation)).
 - **Serverwechsel:** Lokale Notizen verweisen auf die IDs des bisherigen Servers. Ungesendete Änderungen würden bei einem anderen Server ins Leere laufen. Vor einem Wechsel sollten alle Notizen synchronisiert sein und die lokalen Notizen gelöscht werden.
 - **Listen-Umformatierung:** Beim Bearbeiten in der Ansicht schreibt der Serializer Listen neu: `*` wird zu `-`, Nummerierungen werden neu gezählt, Einrückungen auf 2 Leerzeichen vereinheitlicht. Listenartige Zeilen in Codeblöcken werden als Liste erkannt, mehrzeilige Listeneinträge (Fortsetzungszeilen) werden nicht unterstützt.
-- **Bilder:** Bilder aus Markdown (`![](https://…)`) werden vom Rendering-Paket automatisch geladen, auch in den Karten der Startseite.
+- **Bilder:** Bilder aus Markdown (`![](https://…)`) werden vom Rendering-Paket geladen, sofern der Schalter „Bilder aus Markdown blockieren“ in den Einstellungen aus ist (Standard: blockiert).
 - **Server-Version:** Spaces, Archiv und Chunk-Uploads erfordern passende Endpunkte der Memos-Instanz. Nur die Spaces-Fähigkeit wird automatisch erkannt; fehlen andere Endpunkte, meldet der Sync den Serverfehler (siehe [Abschnitt 8](#8-memos-api)).
 - **Gespeicherte Ansichten:** Ansichten sind lokal und werden nicht zwischen Geräten oder über Memos synchronisiert.
 - **Standort:** Standortdaten sind plattformspezifisch und setzen eine Berechtigung voraus. Die Synchronisation erfordert eine Memos-Version, die das `location`-Feld unterstützt.
+- **Datenbank-Zugriffe:** `LocalStore.load()` fragt je Notiz Anhänge, ausstehende Anhänge und Relationen einzeln ab (N+1), und `writeData()` schreibt bei jedem Speichern alle Tabellen neu. Bei sehr vielen Notizen kann das spürbar werden.
+- **Automatische Backups:** Sie hängen am lokalen Speichern und können dadurch nach jeder Änderung ausgelöst werden.
 - **Widget:** Nur Android; Aktualisierung nur beim Öffnen und beim Verlassen der App.
 - **iOS:** Widget und Link-Verarbeitung fehlen noch (siehe [Abschnitt 14](#14-ios-status)).

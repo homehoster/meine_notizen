@@ -1,5 +1,5 @@
 // Generiert von apply_fix_v2.dart – nicht von Hand bearbeiten.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../services/locales.dart';

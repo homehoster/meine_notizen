@@ -1,13 +1,39 @@
+# ==============================================================================
+# AUTOMATISCHER FLUTTER APK BUILD & RELEASE WORKFLOW
+# ==============================================================================
+# ANLEITUNG FÜR NEUE RELEASES:
+# 1. Öffne die Datei 'pubspec.yaml' und erhöhe die Versionsnummer:
+#    Beispiel: version: 0.2.1+5  --->  version: 0.2.2+6
+#    (Wichtig: Immer auch die Zahl nach dem '+' erhöhen, damit Android Updates
+#     erlaubt. Ein Zusatz wie '-beta' z. B. '0.2.2-beta+6' erstellt ein Pre-Release.)
+# 2. Speichere die Änderung, mache einen Commit und pushe auf 'main':
+#    git add pubspec.yaml
+#    git commit -m "Release v0.2.2"
+#    git push github main
+# 3. Fertig! Dieser Workflow erkennt die neue Versionsnummer automatisch,
+#    baut die APK, erzeugt selbstständig den Git-Tag (z. B. v0.2.2) und
+#    veröffentlicht das GitHub Release.
+#
+# HINWEIS BEI ANDEREN ÄNDERUNGEN AN DER PUBSPEC.YAML:
+# Wenn du nur ein neues Paket hinzufügst, ohne die 'version:'-Zeile zu ändern,
+# erkennt der Workflow, dass der Tag bereits existiert, und bricht sauber ab.
+# ==============================================================================
+
 name: Build & Release Android APK
+
+env:
+  APP_NAME: ${{ github.event.repository.name }} # <-- Hier den Namen für deine jeweilige App anpassen
 
 on:
   push:
-    tags:
-      - 'v*' # Startet automatisch, wenn ein Tag wie v0.2.1 gepusht wird
-  workflow_dispatch: # Ermöglicht zusätzlich einen manuellen Start auf GitHub
+    branches:
+      - main
+    paths:
+      - 'pubspec.yaml' # Startet nur, wenn die pubspec.yaml auf 'main' geändert wurde
+  workflow_dispatch: # Ermöglicht zusätzlich einen manuellen Test-Start auf GitHub
 
 permissions:
-  contents: write # Erlaubt dem Workflow, ein GitHub Release zu erstellen
+  contents: write # Erlaubt dem Workflow, Git-Tags und GitHub Releases zu erstellen
 
 jobs:
   build-and-release:
@@ -16,31 +42,63 @@ jobs:
     steps:
       - name: Code herunterladen
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Wichtig, damit alle bestehenden Git-Tags zum Prüfen geladen werden
+
+      - name: Version aus pubspec.yaml auslesen & prüfen
+        id: version
+        run: |
+          # Liest die komplette Version aus (z. B. 0.2.2+6)
+          FULL_VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r')
+          # Entfernt die Build-Nummer hinter dem '+' für den Tag-Namen (ergibt z. B. 0.2.2)
+          CLEAN_VERSION=${FULL_VERSION%%+*}
+          TAG_NAME="v$CLEAN_VERSION"
+
+          echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
+          echo "clean_version=$CLEAN_VERSION" >> $GITHUB_OUTPUT
+
+          # Schutz vor doppelten Releases: Prüfen, ob der Tag schon existiert
+          if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
+            echo "Tag $TAG_NAME existiert bereits. Es wird kein neues Release gebaut."
+            echo "is_new_version=false" >> $GITHUB_OUTPUT
+          else
+            echo "Neue Version $TAG_NAME erkannt! Starte Build & Release..."
+            echo "is_new_version=true" >> $GITHUB_OUTPUT
+          fi
 
       - name: Java 17 einrichten
+        if: steps.version.outputs.is_new_version == 'true' || github.event_name == 'workflow_dispatch'
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
       - name: Flutter einrichten
+        if: steps.version.outputs.is_new_version == 'true' || github.event_name == 'workflow_dispatch'
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
           cache: true
 
       - name: Abhängigkeiten installieren
+        if: steps.version.outputs.is_new_version == 'true' || github.event_name == 'workflow_dispatch'
         run: flutter pub get
 
       - name: Release-APK bauen
+        if: steps.version.outputs.is_new_version == 'true' || github.event_name == 'workflow_dispatch'
+        # Flutter zieht sich Version & Build-Nummer direkt aus der pubspec.yaml
         run: flutter build apk --release
 
       - name: APK umbenennen
-        run: cp build/app/outputs/flutter-apk/app-release.apk MeineNotizen_${{ github.ref_name }}.apk
+        if: steps.version.outputs.is_new_version == 'true' || github.event_name == 'workflow_dispatch'
+        run: cp build/app/outputs/flutter-apk/app-release.apk ${{ env.APP_NAME }}_${{ steps.version.outputs.tag_name }}.apk
 
-      - name: GitHub Release erstellen & APK anhängen
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Git-Tag & GitHub Release erstellen
+        if: steps.version.outputs.is_new_version == 'true' && github.event_name == 'push'
         uses: softprops/action-gh-release@v3
         with:
-          files: MeineNotizen_${{ github.ref_name }}.apk
+          tag_name: ${{ steps.version.outputs.tag_name }}
+          name: ${{ env.APP_NAME }} ${{ steps.version.outputs.tag_name }}
+          files: ${{ env.APP_NAME }}_${{ steps.version.outputs.tag_name }}.apk
           generate_release_notes: true
+          prerelease: ${{ contains(steps.version.outputs.tag_name, '-') }}

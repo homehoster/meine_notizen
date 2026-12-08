@@ -1,32 +1,29 @@
-﻿import 'dart:async';
-import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
-import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:home_widget/home_widget.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:saf_stream/saf_stream.dart';
-import 'package:saf_util/saf_util.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/note.dart';
 import '../models/saved_view.dart';
 import '../models/space.dart';
 import '../services/api.dart';
+import '../services/attachment_service.dart';
+import '../services/backup_service.dart';
+import '../services/locales.dart';
 import '../services/log.dart';
 import '../services/store.dart';
-import '../services/locales.dart';
+import '../services/sync_service.dart';
+import '../services/widget_service.dart';
 
+/// Hauptansicht der Startseite (Seitenmenü-Auswahl).
 enum NavigationKind { all, archive, space, view, tag }
 
+/// Auswählbare Darstellungen.
 enum AppTheme { system, light, dark, paper }
 
+/// Auswahl im Seitenmenü: Art plus optional ID (Bereich, Ansicht oder Tag).
 class NavigationTarget {
   final NavigationKind kind;
   final String? id;
@@ -34,47 +31,102 @@ class NavigationTarget {
   const NavigationTarget(this.kind, [this.id]);
 }
 
-class AppState extends ChangeNotifier {
-  static const _pushDelay = Duration(seconds: 4);
-  static const _maxAttachmentBytes = 100 * 1024 * 1024;
-
+/// Zentraler Anwendungszustand (über `provider` bereitgestellt).
+///
+/// `AppState` hält die Daten, die die Oberfläche anzeigt, und koordiniert die
+/// Arbeit. Die eigentliche Arbeit liegt in eigenen Services:
+///
+///  - [SyncService]       – Senden und Abgleichen mit dem Memos-Server
+///  - [BackupService]     – Backup-Ordner, Schreiben und Rotation
+///  - [BackupArchive]     – ZIP-Format des Backups
+///  - [AttachmentService] – Anhang-Dateien lokal speichern/laden
+///  - [WidgetService]     – Homescreen-Widget aktualisieren
+///  - [LocalStore]        – SQLite
+///
+/// Die öffentliche Schnittstelle von `AppState` blieb beim Aufteilen
+/// unverändert; die Screens müssen daher nichts über die Services wissen.
+/// Die [SyncHost]-Schnittstelle erlaubt dem [SyncService], Zustand zu lesen
+/// und zu ändern.
+class AppState extends ChangeNotifier implements SyncHost {
   final _store = LocalStore();
   final _secure = const FlutterSecureStorage();
-  final Map<Note, Timer> _pushTimers = {};
 
+  late final SyncService _sync = SyncService(this, _store);
+  late final BackupArchive _archive = BackupArchive(_store);
+  late final BackupService _backups = BackupService(_archive);
+  late final AttachmentService _attachments = AttachmentService(_store);
+  late final WidgetService _widgets = WidgetService(fetchAttachment);
+
+  // --- Zugangsdaten und Einstellungen ---------------------------------------
+  @override
   String baseUrl = '';
   String token = '';
+  @override
   String serverVersion = '';
   AppTheme themeSelection = AppTheme.system;
   bool blockMarkdownImages = true;
   bool assistedEditingEnabled = true;
   String language = 'system';
+  bool logEnabled = false;
+
+  // --- Daten -----------------------------------------------------------------
+  @override
   List<Note> notes = [];
+  @override
   List<MemoSpace> spaces = [];
   List<SavedView> savedViews = [];
+  @override
   Set<String> widgetIds = {};
+  @override
   bool? spacesSupported;
+
+  // --- Sync-Zustand ----------------------------------------------------------
+  @override
   bool syncing = false;
+  @override
   String? error;
   String? notice;
-  bool logEnabled = false;
+
+  // --- Backup-Zustand --------------------------------------------------------
   bool automaticBackupsEnabled = false;
   int backupRetentionCount = 5;
   String? backupFolderUri;
   String? backupFolderError;
   String? backupError;
-  NavigationTarget navigation = const NavigationTarget(NavigationKind.all);
   Future<void> _backupQueue = Future<void>.value();
 
+  NavigationTarget navigation = const NavigationTarget(NavigationKind.all);
+
+  /// Der Editor registriert hier, wie er seinen Text vor dem Wechsel in den
+  /// Hintergrund sichert.
   Future<void> Function()? onBeforeBackground;
 
-  bool get configured => baseUrl.isNotEmpty && token.isNotEmpty;
-  MemosApi get _api => MemosApi(baseUrl, token);
+  // ---------------------------------------------------------------------------
+  // SyncHost
+  // ---------------------------------------------------------------------------
 
+  @override
+  bool get configured => baseUrl.isNotEmpty && token.isNotEmpty;
+
+  @override
+  MemosApi get api => MemosApi(baseUrl, token);
+
+  @override
+  Future<void> persistState() => _persist();
+
+  @override
+  void notifyChanged() => notifyListeners();
+
+  // ---------------------------------------------------------------------------
+  // Abgeleitete Listen
+  // ---------------------------------------------------------------------------
+
+  /// Alle normalen Notizen: angeheftete zuerst, dann zuletzt geändert.
   List<Note> get visible => _sorted(
     notes.where((note) => !note.deleted && note.state == NoteState.normal),
   );
 
+  /// Notizen der aktuellen Auswahl im Seitenmenü.
   List<Note> get selectedNotes {
     final target = navigation;
     return _sorted(
@@ -100,6 +152,7 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// Titel der Startseite passend zur Auswahl.
   String get screenTitle {
     switch (navigation.kind) {
       case NavigationKind.all:
@@ -118,6 +171,7 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Alle Tags normaler Notizen, alphabetisch.
   List<String> get tags {
     final result = <String>{};
     for (final note in notes) {
@@ -151,6 +205,12 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  // ---------------------------------------------------------------------------
+  // Start und Einstellungen
+  // ---------------------------------------------------------------------------
+
+  /// Lädt Einstellungen, Token und lokale Daten; startet bei vorhandener
+  /// Konfiguration die Synchronisation.
   Future<void> init() async {
     final preferences = await SharedPreferences.getInstance();
     baseUrl = preferences.getString('url') ?? '';
@@ -255,22 +315,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------------------------------------------------------------------------
+  // Backup (Zustand und Einstellungen; die Arbeit macht der BackupService)
+  // ---------------------------------------------------------------------------
+
+  /// Lässt den Nutzer einen Backup-Ordner wählen und prüft ihn.
   Future<void> chooseBackupFolder() async {
     final oldUri = backupFolderUri;
-    String? selectedUri;
-    if (Platform.isAndroid) {
-      final selected = await SafUtil().pickDirectory(
-        writePermission: true,
-        persistablePermission: true,
-      );
-      selectedUri = selected?.uri;
-    } else {
-      selectedUri = (await FilePicker.pickDirectory(
-        dialogTitle: tr('backup_pick_folder'),
-      ))?.toString();
-    }
+    final selectedUri = await _backups.pickFolder();
     if (selectedUri == null) return;
-    final issue = await _backupFolderIssue(selectedUri);
+    final issue = await _backups.folderIssue(selectedUri);
     if (issue != null) {
       backupFolderError = issue;
       notifyListeners();
@@ -279,23 +333,7 @@ class AppState extends ChangeNotifier {
     if (oldUri != null &&
         oldUri.startsWith('content:') &&
         oldUri != selectedUri) {
-      try {
-        if (await SafUtil().hasPersistedPermission(
-          oldUri,
-          checkRead: true,
-          checkWrite: true,
-        )) {
-          await SafUtil().releasePersistedPermission(
-            oldUri,
-            read: true,
-            write: true,
-          );
-        }
-      } on PlatformException catch (error) {
-        await LogService.log(
-          'Vorherige Backup-Ordnerberechtigung konnte nicht freigegeben werden: $error',
-        );
-      }
+      await _backups.releasePermission(oldUri);
     }
     backupFolderUri = selectedUri;
     backupFolderError = null;
@@ -306,41 +344,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<String?> _backupFolderIssue(String uri) async {
-    final parsedUri = Uri.tryParse(uri);
-    if (parsedUri == null) {
-      return tr('backup_folder_invalid');
-    }
-
-    if (Platform.isAndroid && parsedUri.scheme == 'content') {
-      try {
-        if (!await SafUtil().hasPersistedPermission(
-          uri,
-          checkRead: true,
-          checkWrite: true,
-        )) {
-          return tr('backup_permission_missing');
-        }
-        await SafUtil().list(uri);
-        return null;
-      } on PlatformException catch (error) {
-        await LogService.log('Backup-Ordner nicht verfügbar: $error');
-        return tr('backup_no_access');
-      }
-    }
-
-    if (parsedUri.scheme == 'file') {
-      try {
-        if (await Directory(parsedUri.toFilePath()).exists()) return null;
-      } on FileSystemException catch (error) {
-        await LogService.log('Backup-Ordner nicht verfügbar: $error');
-      }
-      return tr('backup_folder_gone');
-    }
-
-    return tr('backup_folder_unusable');
-  }
-
+  /// Aktualisiert [backupFolderError] (beim Start und beim Zurückkehren in
+  /// die App).
   Future<void> _refreshBackupFolderStatus() async {
     final uri = backupFolderUri;
     if (uri == null) {
@@ -352,9 +357,10 @@ class AppState extends ChangeNotifier {
       return;
     }
 
-    backupFolderError = await _backupFolderIssue(uri);
+    backupFolderError = await _backups.folderIssue(uri);
   }
 
+  /// Stellt vor jedem Schreiben sicher, dass der Ordner nutzbar ist.
   Future<void> _requireBackupFolder() async {
     final uri = backupFolderUri;
     if (uri == null) {
@@ -362,7 +368,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       throw StateError(backupFolderError!);
     }
-    backupFolderError = await _backupFolderIssue(uri);
+    backupFolderError = await _backups.folderIssue(uri);
     if (backupFolderError != null) {
       notifyListeners();
       throw StateError(backupFolderError!);
@@ -393,6 +399,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Speichert den Bestand in SQLite und erstellt – falls aktiviert – ein
+  /// automatisches Backup.
+  ///
+  /// Bekannte Schwäche: Das Backup hängt direkt am Speichern, kann also nach
+  /// jeder Änderung ausgelöst werden. Eine zeitliche Entkopplung (z. B. nur
+  /// alle paar Minuten) wäre effizienter.
   Future<void> _persist() async {
     await _store.save(notes, widgetIds, savedViews, spaces, spacesSupported);
     if (!automaticBackupsEnabled) return;
@@ -402,6 +414,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    // Backups laufen nacheinander (Warteschlange), nie parallel.
     final result = _backupQueue.then(
       (_) => _writeBackup('notiz_app_backup', rotate: true),
     );
@@ -420,6 +433,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Manueller Export in den gewählten Ordner (Dateiname mit Zeitstempel).
   Future<void> exportBackupNow() async {
     if (backupFolderUri == null) {
       throw StateError(tr('export_set_folder'));
@@ -432,153 +446,22 @@ class AppState extends ChangeNotifier {
 
   Future<void> _writeBackup(String prefix, {bool rotate = false}) async {
     await _requireBackupFolder();
-    final archive = await _store.createBackupArchive();
-    final name =
-        '${prefix}_${DateTime.now().toUtc().microsecondsSinceEpoch}.zip';
-    try {
-      final uri = Uri.parse(backupFolderUri!);
-      if (uri.scheme == 'content') {
-        if (rotate) {
-          await _writeNumberedSafBackup(prefix, archive);
-        } else {
-          await SafStream().pasteLocalFile(
-            archive.path,
-            backupFolderUri!,
-            name,
-            'application/zip',
-          );
-        }
-      } else if (uri.scheme == 'file') {
-        final directory = Directory(uri.toFilePath());
-        await directory.create(recursive: true);
-        if (rotate) {
-          await _writeNumberedLocalBackup(prefix, archive, directory);
-        } else {
-          await archive.copy(p.join(directory.path, name));
-        }
-      } else {
-        throw FormatException(
-          tr('backup_invalid_folder_uri', {'uri': '$backupFolderUri'}),
-        );
-      }
-    } finally {
-      if (await archive.exists()) await archive.delete();
-    }
+    await _backups.write(
+      folderUri: backupFolderUri!,
+      prefix: prefix,
+      retention: backupRetentionCount,
+      rotate: rotate,
+    );
   }
 
-  Future<void> _writeNumberedSafBackup(String prefix, File archive) async {
-    final stamp = DateTime.now().microsecondsSinceEpoch;
-    final pendingName = '${prefix}_pending_$stamp.tmp';
-    await SafStream().pasteLocalFile(
-      archive.path,
-      backupFolderUri!,
-      pendingName,
-      'application/zip',
-    );
-
-    final files =
-        (await SafUtil().list(backupFolderUri!))
-            .where(
-              (file) =>
-                  !file.isDir &&
-                  file.name.startsWith('${prefix}_') &&
-                  file.name.endsWith('.zip'),
-            )
-            .toList()
-          ..sort((a, b) => _compareBackupNames(a.name, b.name, prefix));
-    final retained = files.take(backupRetentionCount - 1).toList();
-    for (final old in files.skip(retained.length)) {
-      await SafUtil().delete(old.uri, false);
-    }
-
-    final staged = <String>[];
-    for (var index = 0; index < retained.length; index++) {
-      final moved = await SafUtil().rename(
-        retained[index].uri,
-        false,
-        '${prefix}_rotating_${stamp}_$index.tmp',
-      );
-      staged.add(moved.uri);
-    }
-    for (var index = 0; index < staged.length; index++) {
-      await SafUtil().rename(
-        staged[index],
-        false,
-        '${prefix}_${index + 2}.zip',
-      );
-    }
-
-    final pending = (await SafUtil().list(backupFolderUri!))
-        .firstWhere((file) => !file.isDir && file.name == pendingName);
-    await SafUtil().rename(pending.uri, false, '${prefix}_1.zip');
-  }
-
-  Future<void> _writeNumberedLocalBackup(
-    String prefix,
-    File archive,
-    Directory directory,
-  ) async {
-    final stamp = DateTime.now().microsecondsSinceEpoch;
-    final pending = await archive.copy(
-      p.join(directory.path, '${prefix}_pending_$stamp.tmp'),
-    );
-    final files = await directory
-        .list()
-        .where((entity) {
-          return entity is File &&
-              p.basename(entity.path).startsWith('${prefix}_') &&
-              entity.path.endsWith('.zip');
-        })
-        .cast<File>()
-        .toList();
-    files.sort(
-      (a, b) =>
-          _compareBackupNames(p.basename(a.path), p.basename(b.path), prefix),
-    );
-    final retained = files.take(backupRetentionCount - 1).toList();
-    for (final old in files.skip(retained.length)) {
-      await old.delete();
-    }
-
-    final staged = <File>[];
-    for (var index = 0; index < retained.length; index++) {
-      staged.add(
-        await retained[index].rename(
-          p.join(directory.path, '${prefix}_rotating_${stamp}_$index.tmp'),
-        ),
-      );
-    }
-    for (var index = 0; index < staged.length; index++) {
-      await staged[index].rename(
-        p.join(directory.path, '${prefix}_${index + 2}.zip'),
-      );
-    }
-    await pending.rename(p.join(directory.path, '${prefix}_1.zip'));
-  }
-
-  int _compareBackupNames(String first, String second, String prefix) {
-    final pattern = RegExp('^${RegExp.escape(prefix)}_(\\d+)\\.zip\$');
-    final firstNumber = int.tryParse(pattern.firstMatch(first)?.group(1) ?? '');
-    final secondNumber = int.tryParse(
-      pattern.firstMatch(second)?.group(1) ?? '',
-    );
-    if (firstNumber != null && secondNumber != null) {
-      return firstNumber.compareTo(secondNumber);
-    }
-    if (firstNumber != null) return -1;
-    if (secondNumber != null) return 1;
-    return second.compareTo(first);
-  }
-
+  /// Ersetzt den lokalen Bestand durch ein Backup. Der Server bleibt
+  /// unberührt. Nicht möglich, solange gerade synchronisiert wird.
   Future<void> importBackup(File archive) async {
     if (syncing || notes.any((note) => note.busy)) {
       throw StateError(tr('import_busy'));
     }
-    for (final timer in _pushTimers.values) {
-      timer.cancel();
-    }
-    _pushTimers.clear();
-    await _store.importBackup(archive);
+    _sync.cancelAllPushes();
+    await _archive.import(archive);
     final data = await _store.load();
     notes = data.notes;
     widgetIds = data.widgetIds;
@@ -590,11 +473,17 @@ class AppState extends ChangeNotifier {
     await _updateWidget();
   }
 
+  // ---------------------------------------------------------------------------
+  // Navigation und Notizen
+  // ---------------------------------------------------------------------------
+
   void select(NavigationTarget target) {
     navigation = target;
     notifyListeners();
   }
 
+  /// Legt eine lokale Notiz an (`local-…`), die erst beim ersten Senden eine
+  /// Server-ID bekommt.
   Future<Note> create() async {
     final note = Note(
       id: 'local-${DateTime.now().microsecondsSinceEpoch}',
@@ -608,18 +497,20 @@ class AppState extends ChangeNotifier {
     return note;
   }
 
+  /// Verwirft eine neue Notiz ohne Inhalt.
   Future<void> discardIfEmpty(Note note) async {
     if (note.isLocal &&
         note.content.trim().isEmpty &&
         note.pendingAttachments.isEmpty &&
         note.location == null) {
-      _pushTimers.remove(note)?.cancel();
+      _sync.cancelPush(note);
       notes.remove(note);
       await _persist();
       notifyListeners();
     }
   }
 
+  /// Speichert geänderten Text lokal und plant das Senden ein.
   Future<void> saveContent(Note note, String content) async {
     if (note.deleted || note.content == content) return;
     note.content = content;
@@ -633,6 +524,8 @@ class AppState extends ChangeNotifier {
     _schedulePush(note);
   }
 
+  /// Beim Verlassen einer Notiz: lokal sichern, leere neue Notiz verwerfen,
+  /// sonst sofort senden.
   Future<void> finishEditing(Note note, String content) async {
     await saveContent(note, content);
     await discardIfEmpty(note);
@@ -640,15 +533,15 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> deleteNote(Note note) async {
-    _pushTimers.remove(note)?.cancel();
+    _sync.cancelPush(note);
     note.deleted = true;
     note.dirty = true;
     widgetIds.remove(note.id);
     if (note.isLocal) notes.remove(note);
     await _persist();
     notifyListeners();
-    await _removePendingFiles(note.pendingAttachments);
-    if (!note.isLocal) unawaited(_push(note));
+    await _attachments.removeFiles(note.pendingAttachments);
+    if (!note.isLocal) unawaited(_sync.push(note));
   }
 
   Future<void> setPinned(Note note, bool value) =>
@@ -674,6 +567,8 @@ class AppState extends ChangeNotifier {
     _schedulePush(note);
   }
 
+  /// Ordnet eine Notiz einem Bereich zu (oder entfernt die Zuordnung).
+  /// Sichtbarkeit wird mit umgestellt und beim Entfernen wiederhergestellt.
   Future<void> assignSpace(Note note, MemoSpace? space) async {
     if (note.space == space?.name) return;
     note.space = space?.name;
@@ -734,6 +629,8 @@ class AppState extends ChangeNotifier {
     _schedulePush(note);
   }
 
+  /// Gemeinsamer Ablauf für einfache Feldänderungen (anheften, archivieren,
+  /// Standort entfernen …): ändern, als offen markieren, speichern, senden.
   Future<void> _updateNoteField(
     Note note,
     String field,
@@ -747,44 +644,25 @@ class AppState extends ChangeNotifier {
     _schedulePush(note);
   }
 
+  // ---------------------------------------------------------------------------
+  // Anhänge und Standort
+  // ---------------------------------------------------------------------------
+
+  /// Hängt eine Datei vor: Sie wird lokal kopiert und beim nächsten Senden
+  /// hochgeladen (funktioniert auch offline).
   Future<void> addPendingAttachment(
     Note note, {
     required String sourcePath,
     required String filename,
     required String type,
   }) async {
-    final source = File(sourcePath);
-    if (!await source.exists()) {
-      throw FileSystemException(tr('file_not_found'), sourcePath);
-    }
-    final size = await source.length();
-    if (size > _maxAttachmentBytes) {
-      throw FileSystemException(tr('file_too_large'));
-    }
-    final directory = await _pendingDirectory();
-    final safeName = p
-        .basename(filename)
-        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final destination = File(
-      p.join(
-        directory.path,
-        '${note.id}-${DateTime.now().microsecondsSinceEpoch}-$safeName',
-      ),
+    final pending = await _attachments.storeFile(
+      noteId: note.id,
+      sourcePath: sourcePath,
+      filename: filename,
+      type: type,
     );
-    await source.copy(destination.path);
-    note.pendingAttachments.add(
-      PendingAttachment(
-        path: destination.path,
-        filename: p.basename(filename),
-        type: type.isEmpty ? 'application/octet-stream' : type,
-        size: size,
-      ),
-    );
-    note.dirty = true;
-    note.dirtyFields.add('attachments');
-    await _persist();
-    notifyListeners();
-    _schedulePush(note);
+    await _addPending(note, pending);
   }
 
   Future<void> addPendingBytes(
@@ -793,33 +671,13 @@ class AppState extends ChangeNotifier {
     required String filename,
     required String type,
   }) async {
-    if (bytes.length > _maxAttachmentBytes) {
-      throw FileSystemException(tr('file_too_large'));
-    }
-    final directory = await _pendingDirectory();
-    final safeName = p
-        .basename(filename)
-        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final destination = File(
-      p.join(
-        directory.path,
-        '${note.id}-${DateTime.now().microsecondsSinceEpoch}-$safeName',
-      ),
+    final pending = await _attachments.storeBytes(
+      noteId: note.id,
+      bytes: bytes,
+      filename: filename,
+      type: type,
     );
-    await destination.writeAsBytes(bytes, flush: true);
-    note.pendingAttachments.add(
-      PendingAttachment(
-        path: destination.path,
-        filename: p.basename(filename),
-        type: type,
-        size: bytes.length,
-      ),
-    );
-    note.dirty = true;
-    note.dirtyFields.add('attachments');
-    await _persist();
-    notifyListeners();
-    _schedulePush(note);
+    await _addPending(note, pending);
   }
 
   Future<void> addPendingStream(
@@ -828,41 +686,17 @@ class AppState extends ChangeNotifier {
     required String filename,
     required String type,
   }) async {
-    final directory = await _pendingDirectory();
-    final safeName = p
-        .basename(filename)
-        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final destination = File(
-      p.join(
-        directory.path,
-        '${note.id}-${DateTime.now().microsecondsSinceEpoch}-$safeName',
-      ),
+    final pending = await _attachments.storeStream(
+      noteId: note.id,
+      stream: stream,
+      filename: filename,
+      type: type,
     );
-    final sink = destination.openWrite();
-    var size = 0;
-    try {
-      await for (final chunk in stream) {
-        size += chunk.length;
-        if (size > _maxAttachmentBytes) {
-          throw FileSystemException(tr('file_too_large'));
-        }
-        sink.add(chunk);
-      }
-      await sink.flush();
-    } catch (_) {
-      await sink.close();
-      if (await destination.exists()) await destination.delete();
-      rethrow;
-    }
-    await sink.close();
-    note.pendingAttachments.add(
-      PendingAttachment(
-        path: destination.path,
-        filename: p.basename(filename),
-        type: type.isEmpty ? 'application/octet-stream' : type,
-        size: size,
-      ),
-    );
+    await _addPending(note, pending);
+  }
+
+  Future<void> _addPending(Note note, PendingAttachment pending) async {
+    note.pendingAttachments.add(pending);
     note.dirty = true;
     note.dirtyFields.add('attachments');
     await _persist();
@@ -907,13 +741,6 @@ class AppState extends ChangeNotifier {
     _schedulePush(note);
   }
 
-  Future<Directory> _pendingDirectory() async {
-    final root = await getApplicationDocumentsDirectory();
-    final directory = Directory(p.join(root.path, 'pending_attachments'));
-    await directory.create(recursive: true);
-    return directory;
-  }
-
   Future<void> setLocation(Note note, NoteLocation location) async {
     note.location = location;
     note.dirty = true;
@@ -927,6 +754,14 @@ class AppState extends ChangeNotifier {
     if (note.location == null) return;
     await _updateNoteField(note, 'location', () => note.location = null);
   }
+
+  /// Inhalt eines Server-Anhangs (aus dem lokalen Cache oder per Download).
+  Future<List<int>> fetchAttachment(String name) =>
+      _attachments.fetch(name, api);
+
+  // ---------------------------------------------------------------------------
+  // Widget, Ansichten und Bereiche
+  // ---------------------------------------------------------------------------
 
   Future<void> toggleWidget(Note note) async {
     if (!widgetIds.remove(note.id)) widgetIds.add(note.id);
@@ -956,8 +791,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> saveSpace(MemoSpace space) async {
     final saved = space.name.isEmpty
-        ? await _api.createSpace(space)
-        : await _api.updateSpace(space);
+        ? await api.createSpace(space)
+        : await api.updateSpace(space);
     spaces.removeWhere((current) => current.name == saved.name);
     spaces.add(saved);
     spaces.sort(
@@ -968,12 +803,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Löscht einen Bereich. Memos löscht dabei serverseitig auch alle Notizen
+  /// des Bereichs; sie werden hier ebenfalls lokal entfernt.
   Future<void> deleteSpace(MemoSpace space) async {
-    await _api.deleteSpace(space);
+    await api.deleteSpace(space);
     spaces.removeWhere((current) => current.name == space.name);
     final removed = notes.where((note) => note.space == space.name).toList();
     for (final note in removed) {
-      _pushTimers.remove(note)?.cancel();
+      _sync.cancelPush(note);
     }
     notes.removeWhere((note) => note.space == space.name);
     if (navigation.kind == NavigationKind.space && navigation.id == space.id) {
@@ -983,408 +820,29 @@ class AppState extends ChangeNotifier {
     await _persist();
     notifyListeners();
     for (final note in removed) {
-      await _removePendingFiles(note.pendingAttachments);
+      await _attachments.removeFiles(note.pendingAttachments);
     }
   }
 
-  Future<void> _removePendingFiles(
-    Iterable<PendingAttachment> attachments,
-  ) async {
-    for (final attachment in attachments) {
-      final file = File(attachment.path);
-      try {
-        if (await file.exists()) await file.delete();
-      } catch (e) {
-        LogService.log('Lokaler Anhang konnte nicht entfernt werden: $e');
-      }
-    }
-  }
+  Future<void> _updateWidget() => _widgets.update(
+    visible: visible,
+    widgetIds: widgetIds,
+  );
 
-  Future<void> _updateWidget() async {
-    try {
-      final ordered = visible;
-      final selected = ordered
-          .where((note) => widgetIds.contains(note.id))
-          .toList();
-      final values = selected.isEmpty ? ordered : selected;
-      for (final note in values) {
-        await _widgetImagePath(note);
-      }
-      await HomeWidget.updateWidget(
-        androidName: 'NoteWidgetProvider',
-        iOSName: 'NoteWidget',
-      );
-    } catch (e) {
-      LogService.log('Widget konnte nicht aktualisiert werden: $e');
-    }
-  }
+  // ---------------------------------------------------------------------------
+  // Senden und Synchronisation (delegiert an den SyncService)
+  // ---------------------------------------------------------------------------
 
-  Future<String?> _widgetImagePath(Note note) async {
-    final attachment = note.attachments.where(
-      (item) => item.type.startsWith('image/'),
-    );
-    final pending = note.pendingAttachments.where(
-      (item) => item.type.startsWith('image/'),
-    );
-    final serverImage = attachment.isEmpty ? null : attachment.first;
-    final pendingImage = pending.isEmpty ? null : pending.first;
-    final id = note.id.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final pathKey = 'note_${id}_image';
-    final sourceKey = 'note_${id}_image_source';
-    final cachedSource = await HomeWidget.getWidgetData<String>(sourceKey);
-    final cachedPath = await HomeWidget.getWidgetData<String>(pathKey);
+  void _schedulePush(Note note) => _sync.schedulePush(note);
 
-    if (serverImage == null && pendingImage == null) {
-      if (cachedPath != null) {
-        await HomeWidget.saveWidgetData<String>(pathKey, null);
-      }
-      if (cachedSource != null) {
-        await HomeWidget.saveWidgetData<String>(
-          sourceKey,
-          null,
-          deleteFile: false,
-        );
-      }
-      return null;
-    }
+  Future<void> pushNow(Note note) => _sync.pushNow(note);
 
-    final source = serverImage?.name ?? pendingImage!.path;
-    if (cachedSource == source &&
-        cachedPath != null &&
-        await File(cachedPath).exists()) {
-      return cachedPath;
-    }
+  /// Vollständiger Abgleich mit dem Server.
+  Future<void> sync() => _sync.sync();
 
-    try {
-      final Uint8List bytes = serverImage != null
-          ? Uint8List.fromList(await fetchAttachment(serverImage.name))
-          : await File(pendingImage!.path).readAsBytes();
-      final thumbnail = await _createWidgetThumbnail(bytes);
-      final path = await HomeWidget.saveFile(
-        pathKey,
-        thumbnail,
-        extension: 'png',
-      );
-      await HomeWidget.saveWidgetData<String>(
-        sourceKey,
-        source,
-        deleteFile: false,
-      );
-      return path;
-    } catch (e) {
-      LogService.log(
-        'Widget-Bild konnte nicht geladen werden (${note.id}): $e',
-      );
-      return null;
-    }
-  }
-
-  Future<Uint8List> _createWidgetThumbnail(Uint8List bytes) async {
-    final codec = await ui.instantiateImageCodec(
-      bytes,
-      targetWidth: 192,
-      targetHeight: 128,
-      allowUpscaling: false,
-    );
-    try {
-      final frame = await codec.getNextFrame();
-      try {
-        final data = await frame.image.toByteData(
-          format: ui.ImageByteFormat.png,
-        );
-        if (data == null) {
-          throw FormatException(tr('widget_image_encode'));
-        }
-        return data.buffer.asUint8List();
-      } finally {
-        frame.image.dispose();
-      }
-    } finally {
-      codec.dispose();
-    }
-  }
-
-  void _schedulePush(Note note) {
-    if (!configured) return;
-    _pushTimers[note]?.cancel();
-    _pushTimers[note] = Timer(_pushDelay, () {
-      _pushTimers.remove(note);
-      unawaited(_push(note));
-    });
-  }
-
-  Future<void> pushNow(Note note) async {
-    _pushTimers.remove(note)?.cancel();
-    if (note.dirty || note.deleted) await _push(note);
-  }
-
-  Future<void> _flushPushes() async {
-    for (final timer in _pushTimers.values) {
-      timer.cancel();
-    }
-    _pushTimers.clear();
-    for (final note in List.of(notes)) {
-      if (note.dirty || note.deleted) await _push(note);
-    }
-  }
-
-  dynamic _fieldValue(Note note, String field) => switch (field) {
-    'content' => note.content,
-    'pinned' => note.pinned,
-    'state' => note.state == NoteState.archived ? 'ARCHIVED' : 'NORMAL',
-    'visibility' => note.visibility,
-    'space' => note.space ?? '',
-    'location' => note.location?.toJson(),
-    _ => null,
-  };
-
-  Future<void> _push(Note note) async {
-    if (!configured || note.busy) return;
-    if (note.isLocal &&
-        !note.deleted &&
-        note.content.trim().isEmpty &&
-        note.pendingAttachments.isEmpty &&
-        note.location == null) {
-      return;
-    }
-    note.busy = true;
-    unawaited(_store.markSyncAttempt(note.id));
-    var changedMeanwhile = false;
-    final dirtyFieldsAtStart = Set<String>.of(note.dirtyFields);
-    try {
-      if (note.deleted) {
-        if (!note.isLocal) await _api.delete(note.id);
-        notes.remove(note);
-      } else {
-        if (note.isLocal) {
-          final sent = note.content;
-          final oldId = note.id;
-          note.id = await _api.create(sent);
-          if (widgetIds.remove(oldId)) widgetIds.add(note.id);
-          if (note.content == sent) {
-            note.dirtyFields.remove('content');
-          } else {
-            changedMeanwhile = true;
-          }
-        }
-
-        final fields = <String, dynamic>{};
-        for (final field in note.dirtyFields.toList()) {
-          switch (field) {
-            case 'content':
-              fields['content'] = note.content;
-            case 'pinned':
-              fields['pinned'] = note.pinned;
-            case 'state':
-              fields['state'] = note.state == NoteState.archived
-                  ? 'ARCHIVED'
-                  : 'NORMAL';
-            case 'visibility':
-              fields['visibility'] = note.visibility;
-            case 'space':
-              fields['space'] = note.space ?? '';
-            case 'location':
-              fields['location'] = note.location?.toJson();
-          }
-        }
-        if (fields.isNotEmpty) {
-          await _api.updateMemo(note.id, fields);
-          for (final entry in fields.entries) {
-            final currentValue = _fieldValue(note, entry.key);
-            final sameValue = entry.key == 'location'
-                ? jsonEncode(currentValue) == jsonEncode(entry.value)
-                : currentValue == entry.value;
-            if (sameValue) {
-              note.dirtyFields.remove(entry.key);
-            } else {
-              changedMeanwhile = true;
-            }
-          }
-        }
-
-        if (note.dirtyFields.contains('relations')) {
-          final references = note.relations
-              .where(
-                (relation) =>
-                    relation.memoId == note.id && relation.type == 'REFERENCE',
-              )
-              .toList();
-          final sentRelations = jsonEncode(
-            references.map((relation) => relation.toServerJson()).toList(),
-          );
-          await _api.setMemoRelations(note.id, references);
-          final currentRelations = note.relations
-              .where(
-                (relation) =>
-                    relation.memoId == note.id && relation.type == 'REFERENCE',
-              )
-              .toList();
-          if (jsonEncode(
-                currentRelations
-                    .map((relation) => relation.toServerJson())
-                    .toList(),
-              ) ==
-              sentRelations) {
-            note.dirtyFields.remove('relations');
-          } else {
-            changedMeanwhile = true;
-          }
-        }
-
-        if (note.pendingAttachments.isNotEmpty ||
-            note.dirtyFields.contains('attachments')) {
-          final uploading = List<PendingAttachment>.of(note.pendingAttachments);
-          for (final pending in uploading) {
-            if (pending.uploadedName == null) {
-              final uploaded = await _api.uploadAttachment(pending);
-              pending.uploadedName = uploaded.name;
-              note.attachments.add(uploaded);
-              await _persist();
-            }
-          }
-          final attachmentsToSave = List<NoteAttachment>.of(note.attachments);
-          await _api.setMemoAttachments(note.id, attachmentsToSave);
-          for (final pending in uploading) {
-            final file = File(pending.path);
-            if (await file.exists()) await file.delete();
-            note.pendingAttachments.remove(pending);
-          }
-          final attachmentsUnchanged =
-              note.attachments.length == attachmentsToSave.length &&
-              List.generate(
-                attachmentsToSave.length,
-                (index) =>
-                    note.attachments[index].name ==
-                    attachmentsToSave[index].name,
-              ).every((same) => same);
-          if (attachmentsUnchanged && note.pendingAttachments.isEmpty) {
-            note.dirtyFields.remove('attachments');
-          } else {
-            changedMeanwhile = true;
-          }
-        }
-
-        if (note.dirtyFields.any(
-          (field) => !dirtyFieldsAtStart.contains(field),
-        )) {
-          changedMeanwhile = true;
-        }
-        note.dirty =
-            note.dirtyFields.isNotEmpty || note.pendingAttachments.isNotEmpty;
-      }
-      await _store.markNoteSynced(
-        note.id,
-        serverUpdatedAt: note.updated.toUtc().toIso8601String(),
-      );
-      error = null;
-      await _persist();
-    } catch (e) {
-      error = '$e';
-      unawaited(_store.markSyncError(note.id, '$e'));
-      LogService.log('Push fehlgeschlagen (${note.id}): $e');
-    } finally {
-      note.busy = false;
-      notifyListeners();
-    }
-    if (changedMeanwhile && notes.contains(note)) _schedulePush(note);
-  }
-
-  Future<void> _refreshSpacesAndVersion(MemosApi api) async {
-    try {
-      final profile = await api.getInstanceProfile();
-      serverVersion = profile['version'] as String? ?? '';
-      await _store.setSyncState('serverVersion', serverVersion);
-      await _store.setSyncState('serverProfile', jsonEncode(profile));
-    } catch (e) {
-      LogService.log('Instanzprofil konnte nicht gelesen werden: $e');
-      await _store.setSyncState('profileStatus', 'unavailable');
-    }
-    try {
-      spaces = await api.listSpaces();
-      spacesSupported = true;
-      spaces.sort(
-        (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-      );
-    } on MemosApiException catch (e) {
-      if (e.statusCode == 404 || e.statusCode == 501) {
-        spacesSupported = false;
-        spaces = [];
-      } else {
-        rethrow;
-      }
-    }
-  }
-
-  Future<void> sync() async {
-    if (!configured || syncing) return;
-    syncing = true;
-    error = null;
-    notifyListeners();
-    LogService.log('Sync gestartet ($baseUrl)');
-    try {
-      final api = _api;
-      await _refreshSpacesAndVersion(api);
-      for (final note in List.of(notes)) {
-        if (note.dirty || note.deleted) await _push(note);
-      }
-      final normal = await api.list();
-      final archived = await api.list(state: 'ARCHIVED');
-      final remoteById = <String, Note>{
-        for (final note in normal) note.id: note,
-        for (final note in archived) note.id: note,
-      };
-      final remote = remoteById.values.toList();
-      final local = {for (final note in notes) note.id: note};
-      final merged = <Note>[];
-      for (final serverNote in remote) {
-        final current = local[serverNote.id];
-        if (current == null) {
-          merged.add(serverNote);
-          continue;
-        }
-        if (!current.dirty && !current.deleted) {
-          current.content = serverNote.content;
-          current.updated = serverNote.updated;
-          current.pinned = serverNote.pinned;
-          current.state = serverNote.state;
-          current.visibility = serverNote.visibility;
-          current.space = serverNote.space;
-          current.tags = serverNote.tags;
-          current.attachments = serverNote.attachments;
-          current.relations = serverNote.relations;
-          current.location = serverNote.location;
-        }
-        merged.add(current);
-      }
-      merged.addAll(notes.where((note) => note.isLocal));
-      notes = merged;
-      await _persist();
-      await _store.pruneAttachments();
-      LogService.log('Sync fertig: ${notes.length} Notizen');
-    } on MemosApiException catch (e) {
-      if (e.statusCode == 404 || e.statusCode == 501) {
-        error = tr('sync_blocked');
-      } else {
-        error = '$e';
-      }
-      LogService.log('Sync nicht kompatibel: $e');
-    } catch (e) {
-      error = '$e';
-      LogService.log('Sync fehlgeschlagen: $e');
-    } finally {
-      syncing = false;
-      notifyListeners();
-    }
-  }
-
-  Future<List<int>> fetchAttachment(String name) async {
-    final uid = name.split('/').last;
-    final cached = await _store.cachedAttachmentPath(uid);
-    if (cached != null) return await File(cached).readAsBytes();
-    final bytes = await _api.downloadAttachment(uid);
-    await _store.cacheDownloadedAttachment(uid, bytes);
-    return bytes;
-  }
+  // ---------------------------------------------------------------------------
+  // App-Lebenszyklus
+  // ---------------------------------------------------------------------------
 
   Future<void> onForeground() async {
     await _refreshBackupFolderStatus();
@@ -1392,6 +850,7 @@ class AppState extends ChangeNotifier {
     await _updateWidget();
   }
 
+  /// Sichert den Editor, aktualisiert das Widget und sendet alles Offene.
   Future<void> onBackground() async {
     try {
       await onBeforeBackground?.call();
@@ -1400,12 +859,15 @@ class AppState extends ChangeNotifier {
     }
     await _updateWidget();
     final hadLocal = notes.any((note) => note.isLocal);
-    await _flushPushes();
+    await _sync.flushPushes();
+    // Neue Notizen haben jetzt Server-IDs: Widget-Auswahl erneut abgleichen.
     if (hadLocal) await _updateWidget();
     await LogService.flush();
   }
 }
 
+/// Liest `#tags` aus dem Text (nicht innerhalb von Wörtern oder Pfaden).
+/// Entspricht der privaten Funktion in `models/note.dart`.
 List<String> _extractTags(String content) {
   final tags = <String>{};
   for (final match in RegExp(

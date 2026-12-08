@@ -170,7 +170,7 @@ Anleitung zur Editor-Einrichtung: <https://docs.flutter.dev/get-started/editor>
             - Wert der Variablen: ```C:\Program Files\Android\Android Studio\jbr (oder dein separater JDK-Pfad)```
         2. Suche in derselben Liste die Variable Path, klicke auf Bearbeiten -> Neu und füge ```%JAVA_HOME%\bin``` hinzu.
     2. Die Windows-Blockade für Android.exe und SDK aufheben
-        1. **Virenschutz** Android-SDK in ein Standardverzeichnis oder Ordner Pfad\zum\Android-SDK\ als Ausnahme in der Windows-Sicherheit (Viren- & Bedrohungsschutz → Ausschlüsse) hinzufügen
+        1. **Virenschutz** Android-SDK in ein Standardverzeichnis oder Ordner ```Pfad\zum\Android-SDK\``` als Ausnahme in der Windows-Sicherheit (Viren- & Bedrohungsschutz → Ausschlüsse) hinzufügen
         2. **Smart App Control** Falls die Datei ```android.exe``` im ```..\Android-SDK\cmdline-tools\latest\bin```-Ordner der cmdline-tools blockiert, in Smart App Control freigeben.
 6. Android SDK verbinden:
    ```bash
@@ -182,14 +182,6 @@ Anleitung zur Editor-Einrichtung: <https://docs.flutter.dev/get-started/editor>
    ```
 
 Offizielle Anleitung: <https://docs.flutter.dev/platform-integration/android/setup>
-
-### 5. Für iOS (nur auf einem Mac)
-
-1. **Xcode** aus dem Mac App Store installieren: <https://developer.apple.com/xcode/>
-2. **CocoaPods** installieren: <https://guides.cocoapods.org/using/getting-started.html>
-3. Xcode einmal starten und die Lizenz akzeptieren.
-
-Offizielle Anleitung: <https://docs.flutter.dev/platform-integration/ios/setup>
 
 ### 6. Testgerät bereitstellen
 

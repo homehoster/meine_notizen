@@ -33,6 +33,7 @@ List<Segment> parseDoc(String content) {
   final buf = <String>[];
   TaskSeg? cur;
   final stack = <MapEntry<int, Task>>[];
+  final lines = content.split(RegExp(r'\r\n|\r|\n'));
 
   void flush() {
     if (buf.isNotEmpty) {
@@ -41,7 +42,7 @@ List<Segment> parseDoc(String content) {
     }
   }
 
-  for (final line in content.split('\n')) {
+  for (final line in lines) {
     final taskMatch = _taskRe.firstMatch(line);
     final bulletMatch = taskMatch == null ? _bulletRe.firstMatch(line) : null;
     final numberedMatch = taskMatch == null && bulletMatch == null

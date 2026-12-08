@@ -1,66 +1,44 @@
-﻿import 'dart:async';
-import 'dart:io';
-import 'dart:typed_data';
-import 'dart:ui' as ui;
+import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:open_filex/open_filex.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../dialogs/space_dialogs.dart';
 import '../models/note.dart';
-import '../models/space.dart';
 import '../models/task_doc.dart';
+import '../services/locales.dart';
 import '../state/app_state.dart';
 import '../widgets/markdown_image_blocker.dart';
+import '../widgets/menu_helpers.dart';
+import '../widgets/note_editor/note_attachment_section.dart';
+import '../widgets/note_editor/note_location_section.dart';
+import '../widgets/note_editor/note_media_actions.dart';
+import '../widgets/note_editor/note_relation_section.dart';
+import '../widgets/note_editor/note_search_bar.dart';
+import '../widgets/note_editor/note_toolbar.dart';
 import '../widgets/task_seg_view.dart';
-import '../services/locales.dart';
 
-enum _AddAction {
-  task,
-  bullet,
-  numbered,
-  file,
-  image,
-  camera,
-  drawing,
-  markImage,
-  audio,
-  location,
-  memoReference,
-}
-
-Widget _menuLabel(IconData icon, String label, {TextStyle? style}) => Row(
-  mainAxisSize: MainAxisSize.min,
-  children: [
-    Icon(icon, size: 18, color: style?.color),
-    const SizedBox(width: 12),
-    Text(label, style: style),
-  ],
-);
-
-IconData _visibilityIcon(String visibility) => switch (visibility) {
-  'PUBLIC' => Icons.public_outlined,
-  'PROTECTED' => Icons.group_outlined,
-  'SPACE' => Icons.folder_shared_outlined,
-  _ => Icons.lock_outline,
-};
-
-String _visibilityLabel(String visibility) => switch (visibility) {
-  'PUBLIC' => tr('vis_public'),
-  'PROTECTED' => tr('vis_protected'),
-  'SPACE' => tr('vis_space'),
-  _ => tr('vis_private'),
-};
-
+/// Bildschirm zum Lesen und Bearbeiten einer Notiz.
+///
+/// Der Bildschirm koordiniert nur. Die Bausteine stehen in
+/// `widgets/note_editor/`:
+///  - `note_toolbar.dart`            – Markdown-Werkzeugleiste
+///  - `note_search_bar.dart`         – Suche in der Notiz (UI und Treffersuche)
+///  - `note_attachment_section.dart` – Anhänge, Uploads, Standort
+///  - `note_location_section.dart`   – Standort-Zeile und „Standort hinzufügen“
+///  - `note_relation_section.dart`   – verknüpfte Notizen
+///  - `note_media_actions.dart`      – „+“-Menü, Datei/Bild/Audio/Zeichnung
+/// Dialoge liegen in `dialogs/`. Interaktive Listen zeichnet
+/// `widgets/task_seg_view.dart`.
+///
+/// Drei Modi (`mode`):
+///  0 = Ansicht (Markdown gerendert, Listen direkt bearbeitbar)
+///  1 = Editor  (wie Ansicht, Text direkt bearbeitbar)
+///  2 = Markdown (Rohtext mit Werkzeugleiste)
 class NoteScreen extends StatefulWidget {
   final Note note;
   const NoteScreen({super.key, required this.note});
@@ -69,22 +47,26 @@ class NoteScreen extends StatefulWidget {
 }
 
 class _NoteScreenState extends State<NoteScreen> {
+  /// Rohtext der Notiz – die einzige Quelle der Wahrheit für den Inhalt.
   late final TextEditingController c;
   final TextEditingController _searchController = TextEditingController();
   late final AppState s;
   late final TaskEditCtx edit;
   final UndoHistoryController _undo = UndoHistoryController();
-  final ImagePicker _imagePicker = ImagePicker();
-  final Map<String, Future<Uint8List>> _attachmentBytes = {};
+
+  /// Eigene Textfelder für Textabschnitte im Editor-Modus (Modus 1).
   final Map<TextSeg, TextEditingController> _viewTextControllers = {};
   final Map<Segment, GlobalKey> _segmentKeys = {};
   final ScrollController _viewScrollController = ScrollController();
   final ScrollController _editorScrollController = ScrollController();
+
+  /// Der Text, in Textabschnitte und Listen zerlegt.
   List<Segment> segs = [];
-  // 0 Ansicht, 1 Editor (Text direkt in der Ansicht bearbeitbar), 2 Markdown (Rohtext)
   int mode = 0;
   bool _searchOpen = false;
   int _currentMatch = -1;
+
+  /// Verzögertes lokales Speichern (600 ms nach der letzten Eingabe).
   Timer? _t;
 
   @override
@@ -94,6 +76,7 @@ class _NoteScreenState extends State<NoteScreen> {
     c = TextEditingController(text: widget.note.content);
     segs = parseDoc(c.text);
     edit = TaskEditCtx(segments: () => segs, reuse: _reuse);
+    // Neue, leere Notizen öffnen direkt im Markdown-Editor.
     mode = c.text.trim().isEmpty ? 2 : 0;
     s.onBeforeBackground = _saveNow;
   }
@@ -140,29 +123,11 @@ class _NoteScreenState extends State<NoteScreen> {
     }
   }
 
-  Future<void> _markImage() async {
-    try {
-      final image = await _imagePicker.pickImage(source: ImageSource.gallery);
-      if (image == null || !mounted) return;
-      final source = await File(image.path).readAsBytes();
-      if (!mounted) return;
-      final marked = await showDialog<Uint8List>(
-        context: context,
-        useSafeArea: true,
-        builder: (_) => _DrawingDialog(backgroundBytes: source),
-      );
-      if (marked == null || !mounted) return;
-      await s.addPendingBytes(
-        widget.note,
-        bytes: marked,
-        filename: 'markierung-${DateTime.now().millisecondsSinceEpoch}.png',
-        type: 'image/png',
-      );
-    } catch (e) {
-      await _showError(tr('mark_failed', {'e': '$e'}));
-    }
-  }
+  void _openNote(Note note) => Navigator.of(
+    context,
+  ).push(MaterialPageRoute(builder: (_) => NoteScreen(note: note)));
 
+  /// Plant das lokale Speichern des Rohtextes ein.
   void _schedule() {
     _t?.cancel();
     _t = Timer(
@@ -171,6 +136,8 @@ class _NoteScreenState extends State<NoteScreen> {
     );
   }
 
+  /// Wird nach jeder Änderung an Listen/Textabschnitten aufgerufen:
+  /// schreibt die Segmente zurück in den Rohtext und plant das Speichern.
   void _changed() {
     c.text = serializeDoc(segs);
     _currentMatch = -1;
@@ -188,6 +155,7 @@ class _NoteScreenState extends State<NoteScreen> {
     setState(() => mode = m);
   }
 
+  /// Gleicht die Textfelder des Editor-Modus mit den aktuellen Segmenten ab.
   void _syncViewTextControllers() {
     final textSegments = segs.whereType<TextSeg>().toSet();
     for (final segment in _viewTextControllers.keys.toList()) {
@@ -210,22 +178,19 @@ class _NoteScreenState extends State<NoteScreen> {
     }
   }
 
-  List<TextSelection> get _searchMatches {
-    final query = _searchController.text.trim();
-    if (query.isEmpty) return const [];
-    final expression = RegExp(RegExp.escape(query), caseSensitive: false);
-    final matches = <TextSelection>[];
-    for (final result in expression.allMatches(c.text)) {
-      matches.add(
-        TextSelection(baseOffset: result.start, extentOffset: result.end),
-      );
-    }
-    return matches;
-  }
+  // --- Suche in der Notiz ----------------------------------------------------
+
+  List<TextSelection> get _searchMatches =>
+      findSearchMatches(c.text, _searchController.text);
 
   void _searchChanged(String value) {
     setState(() => _currentMatch = -1);
     if (value.trim().isNotEmpty) _navigateSearch(1);
+  }
+
+  void _clearSearchText() {
+    _searchController.clear();
+    _searchChanged('');
   }
 
   void _toggleSearch() {
@@ -240,6 +205,7 @@ class _NoteScreenState extends State<NoteScreen> {
     setState(() => _searchOpen = true);
   }
 
+  /// Springt zum nächsten (`direction > 0`) oder vorherigen Treffer.
   void _navigateSearch(int direction) {
     final matches = _searchMatches;
     if (matches.isEmpty) {
@@ -333,9 +299,9 @@ class _NoteScreenState extends State<NoteScreen> {
     final fraction = segLength == 0
         ? 0.0
         : ((charOffset - segStart) / segLength).clamp(0.0, 1.0);
-    final reveal = RenderAbstractViewport.of(box)
-        .getOffsetToReveal(box, 0.0)
-        .offset;
+    final reveal = RenderAbstractViewport.of(
+      box,
+    ).getOffsetToReveal(box, 0.0).offset;
     final goal =
         (reveal + box.size.height * fraction - position.viewportDimension * 0.3)
             .clamp(position.minScrollExtent, position.maxScrollExtent)
@@ -346,6 +312,8 @@ class _NoteScreenState extends State<NoteScreen> {
       curve: Curves.easeOut,
     );
   }
+
+  // --- Textabschnitte und Listen in der Ansicht --------------------------------
 
   TextEditingController _viewController(TextSeg segment) => _viewTextControllers
       .putIfAbsent(segment, () => TextEditingController(text: segment.text));
@@ -368,6 +336,8 @@ class _NoteScreenState extends State<NoteScreen> {
     _changed();
   }
 
+  /// Hängt einen leeren Eintrag an die letzte Liste gleichen Typs an
+  /// (oder legt eine neue Liste an) und startet die Eingabe.
   void _addListItem(TaskListType type) {
     if (!s.assistedEditingEnabled) return;
     final t = Task('');
@@ -384,855 +354,42 @@ class _NoteScreenState extends State<NoteScreen> {
     _changed();
   }
 
-  String _mimeType(String filename) {
-    final extension = p.extension(filename).toLowerCase();
-    return switch (extension) {
-      '.png' => 'image/png',
-      '.jpg' || '.jpeg' => 'image/jpeg',
-      '.gif' => 'image/gif',
-      '.webp' => 'image/webp',
-      '.svg' => 'image/svg+xml',
-      '.pdf' => 'application/pdf',
-      '.txt' => 'text/plain',
-      '.md' => 'text/markdown',
-      '.json' => 'application/json',
-      '.csv' => 'text/csv',
-      '.rtf' => 'application/rtf',
-      '.doc' => 'application/msword',
-      '.docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      '.xls' => 'application/vnd.ms-excel',
-      '.xlsx' =>
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      '.ppt' => 'application/vnd.ms-powerpoint',
-      '.pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      '.zip' => 'application/zip',
-      '.m4a' => 'audio/mp4',
-      '.mp3' => 'audio/mpeg',
-      '.aac' => 'audio/aac',
-      '.wav' => 'audio/wav',
-      '.ogg' => 'audio/ogg',
-      '.flac' => 'audio/flac',
-      '.mp4' => 'video/mp4',
-      '.mov' => 'video/quicktime',
-      '.3gp' => 'video/3gpp',
-      _ => 'application/octet-stream',
-    };
-  }
+  // --- „+“-Menü ----------------------------------------------------------------
 
   Future<void> _showAddMenu() async {
-    final assistedEditingEnabled = s.assistedEditingEnabled;
-    final action = await showModalBottomSheet<_AddAction>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.9,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (assistedEditingEnabled) ...[
-                  ListTile(
-                    leading: const Icon(Icons.check_box_outlined),
-                    title: Text(tr('add_task')),
-                    onTap: () => Navigator.pop(context, _AddAction.task),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.format_list_bulleted),
-                    title: Text(tr('add_bullet')),
-                    onTap: () => Navigator.pop(context, _AddAction.bullet),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.format_list_numbered),
-                    title: Text(tr('add_numbered')),
-                    onTap: () => Navigator.pop(context, _AddAction.numbered),
-                  ),
-                  const Divider(height: 1),
-                ],
-                ListTile(
-                  leading: const Icon(Icons.attach_file),
-                  title: Text(tr('attach_file')),
-                  onTap: () => Navigator.pop(context, _AddAction.file),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.image_outlined),
-                  title: Text(tr('pick_image')),
-                  onTap: () => Navigator.pop(context, _AddAction.image),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.photo_camera_outlined),
-                  title: Text(tr('take_photo')),
-                  onTap: () => Navigator.pop(context, _AddAction.camera),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.brush_outlined),
-                  title: Text(tr('mark_image')),
-                  onTap: () => Navigator.pop(context, _AddAction.markImage),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.draw_outlined),
-                  title: Text(tr('drawing')),
-                  onTap: () => Navigator.pop(context, _AddAction.drawing),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.mic_none),
-                  title: Text(tr('record_audio')),
-                  onTap: () => Navigator.pop(context, _AddAction.audio),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.location_on_outlined),
-                  title: Text(tr('add_location')),
-                  onTap: () => Navigator.pop(context, _AddAction.location),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.link),
-                  title: Text(tr('add_linked_note')),
-                  onTap: () => Navigator.pop(context, _AddAction.memoReference),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    final action = await showNoteAddMenu(
+      context,
+      assistedEditingEnabled: s.assistedEditingEnabled,
     );
     if (action == null || !mounted) return;
+    final media = NoteMediaActions(state: s, note: widget.note);
     switch (action) {
-      case _AddAction.task:
+      case NoteAddAction.task:
         _addListItem(TaskListType.task);
-      case _AddAction.bullet:
+      case NoteAddAction.bullet:
         _addListItem(TaskListType.bullet);
-      case _AddAction.numbered:
+      case NoteAddAction.numbered:
         _addListItem(TaskListType.numbered);
-      case _AddAction.file:
-        await _pickFile();
-      case _AddAction.image:
-        await _pickImage(ImageSource.gallery);
-      case _AddAction.camera:
-        await _pickImage(ImageSource.camera);
-      case _AddAction.drawing:
-        await _drawImage();
-      case _AddAction.markImage:
-        await _markImage();
-      case _AddAction.audio:
-        await _recordAudio();
-      case _AddAction.location:
-        await _addLocation();
-      case _AddAction.memoReference:
-        await _addMemoReference();
+      case NoteAddAction.file:
+        await media.pickFile(context);
+      case NoteAddAction.image:
+        await media.pickImage(context, ImageSource.gallery);
+      case NoteAddAction.camera:
+        await media.pickImage(context, ImageSource.camera);
+      case NoteAddAction.drawing:
+        await media.drawImage(context);
+      case NoteAddAction.markImage:
+        await media.markImage(context);
+      case NoteAddAction.audio:
+        await media.recordAudio(context);
+      case NoteAddAction.location:
+        await addCurrentLocation(context, s, widget.note);
+      case NoteAddAction.memoReference:
+        await addMemoReference(context, s, widget.note);
     }
   }
 
-  Future<void> _showError(String message) async {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Future<void> _attachFile(String path, String filename, String type) async {
-    try {
-      await s.addPendingAttachment(
-        widget.note,
-        sourcePath: path,
-        filename: filename,
-        type: type,
-      );
-      await _showError(tr('attachment_added'));
-    } catch (e) {
-      await _showError(tr('attachment_add_failed', {'e': '$e'}));
-    }
-  }
-
-  Future<void> _pickFile() async {
-    try {
-      final file = await FilePicker.pickFile(type: FileType.any);
-      if (file == null || !mounted) return;
-      final path = file.path;
-      if (path != null) {
-        await _attachFile(path, file.name, _mimeType(file.name));
-      } else {
-        await s.addPendingStream(
-          widget.note,
-          stream: file.readAsByteStream(),
-          filename: file.name,
-          type: _mimeType(file.name),
-        );
-      }
-    } catch (e) {
-      await _showError(tr('file_pick_failed', {'e': '$e'}));
-    }
-  }
-
-  Future<void> _pickImage(ImageSource source) async {
-    try {
-      final image = await _imagePicker.pickImage(source: source);
-      if (image == null || !mounted) return;
-      await _attachFile(
-        image.path,
-        p.basename(image.path),
-        _mimeType(image.name),
-      );
-    } catch (e) {
-      await _showError(tr('image_pick_failed', {'e': '$e'}));
-    }
-  }
-
-  Future<void> _drawImage() async {
-    final bytes = await showDialog<Uint8List>(
-      context: context,
-      useSafeArea: true,
-      builder: (_) => const _DrawingDialog(),
-    );
-    if (bytes == null || !mounted) return;
-    try {
-      await s.addPendingBytes(
-        widget.note,
-        bytes: bytes,
-        filename: 'zeichnung-${DateTime.now().millisecondsSinceEpoch}.png',
-        type: 'image/png',
-      );
-    } catch (e) {
-      await _showError(tr('drawing_save_failed', {'e': '$e'}));
-    }
-  }
-
-  Future<void> _recordAudio() async {
-    final recorder = AudioRecorder();
-    try {
-      if (!await recorder.hasPermission()) {
-        await _showError(tr('mic_denied'));
-        return;
-      }
-      final directory = await Directory.systemTemp.createTemp('notiz_audio_');
-      final path = p.join(directory.path, 'aufnahme.m4a');
-      await recorder.start(
-        const RecordConfig(encoder: AudioEncoder.aacLc),
-        path: path,
-      );
-      if (!mounted) {
-        await recorder.stop();
-        return;
-      }
-      final savedPath = await showDialog<String>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(tr('audio_title')),
-          content: Text(tr('audio_running')),
-          actions: [
-            FilledButton.icon(
-              icon: const Icon(Icons.stop),
-              label: Text(tr('audio_stop')),
-              onPressed: () async {
-                final recorded = await recorder.stop();
-                if (dialogContext.mounted) {
-                  Navigator.pop(dialogContext, recorded);
-                }
-              },
-            ),
-          ],
-        ),
-      );
-      if (savedPath != null && mounted) {
-        await _attachFile(
-          savedPath,
-          'aufnahme-${DateTime.now().millisecondsSinceEpoch}.m4a',
-          'audio/mp4',
-        );
-      }
-      if (await directory.exists()) await directory.delete(recursive: true);
-    } catch (e) {
-      await _showError(tr('audio_failed', {'e': '$e'}));
-    } finally {
-      await recorder.dispose();
-    }
-  }
-
-  Future<void> _addLocation() async {
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr('location_add_title')),
-        content: Text(tr('location_add_body')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(tr('cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(tr('continue')),
-          ),
-        ],
-      ),
-    );
-    if (accepted != true || !mounted) return;
-    try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        await _showError(tr('location_service_off'));
-        return;
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        await _showError(
-          permission == LocationPermission.deniedForever
-              ? tr('location_denied_forever')
-              : tr('location_denied'),
-        );
-        return;
-      }
-      final position = await Geolocator.getCurrentPosition();
-      await s.setLocation(
-        widget.note,
-        NoteLocation(
-          latitude: position.latitude,
-          longitude: position.longitude,
-          placeholder: 'Aktueller Standort',
-        ),
-      );
-    } catch (e) {
-      await _showError(tr('location_read_failed', {'e': '$e'}));
-    }
-  }
-
-  Future<void> _chooseSpace() async {
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.folder_off_outlined),
-              title: Text(tr('no_space')),
-              onTap: () => Navigator.pop(context, ''),
-            ),
-            for (final space in s.spaces)
-              ListTile(
-                leading: Text(space.emoji.isEmpty ? '📁' : space.emoji),
-                title: Text(space.title),
-                selected: widget.note.space == space.name,
-                onTap: () => Navigator.pop(context, space.name),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (selected == null || !mounted) return;
-    MemoSpace? space;
-    for (final candidate in s.spaces) {
-      if (candidate.name == selected) space = candidate;
-    }
-    if (space != null && widget.note.space != space.name) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(tr('move_to_space_title')),
-          content: Text(tr('move_to_space_body', {'title': space!.title})),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(tr('cancel')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(tr('move')),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true || !mounted) return;
-    }
-    await s.assignSpace(widget.note, space);
-  }
-
-  Future<void> _openAttachment(NoteAttachment attachment) async {
-    try {
-      final bytes = attachment.type.startsWith('image/')
-          ? await _attachmentBytes.putIfAbsent(attachment.name, () async {
-              return Uint8List.fromList(
-                await s.fetchAttachment(attachment.name),
-              );
-            })
-          : Uint8List.fromList(await s.fetchAttachment(attachment.name));
-      final directory = await getTemporaryDirectory();
-      final filename = p
-          .basename(attachment.filename)
-          .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-      final file = File(
-        p.join(
-          directory.path,
-          '${DateTime.now().microsecondsSinceEpoch}-${filename.isEmpty ? 'attachment' : filename}',
-        ),
-      );
-      await file.writeAsBytes(bytes, flush: true);
-      await _openWithOperatingSystem(file.path, attachment.type);
-    } catch (e) {
-      _attachmentBytes.remove(attachment.name);
-      await _showError(tr('attachment_open_failed', {'e': '$e'}));
-    }
-  }
-
-  Future<void> _openPendingAttachment(PendingAttachment attachment) async {
-    try {
-      await _openWithOperatingSystem(attachment.path, attachment.type);
-    } catch (e) {
-      await _showError(tr('attachment_open_failed', {'e': '$e'}));
-    }
-  }
-
-  Future<void> _openWithOperatingSystem(String path, String type) async {
-    final result = await OpenFilex.open(path, type: type);
-    if (!mounted || result.type == ResultType.done) return;
-    await _showError(
-      result.type == ResultType.noAppToOpen
-          ? tr('no_app_to_open')
-          : tr('open_failed', {'message': result.message}),
-    );
-  }
-
-  Future<bool> _confirmRemoveAttachment(
-    String filename, {
-    required bool local,
-  }) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(tr('attachment_remove_title')),
-          content: Text(
-            ('${tr('attachment_removed_note', {'filename': filename})} ${tr(local ? 'attachment_remove_local' : 'attachment_remove_remote')}'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(tr('cancel')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(tr('remove')),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-
-  Future<void> _removeAttachment(NoteAttachment attachment) async {
-    if (!await _confirmRemoveAttachment(attachment.filename, local: false) ||
-        !mounted) {
-      return;
-    }
-    try {
-      await s.removeAttachment(widget.note, attachment);
-      _attachmentBytes.remove(attachment.name);
-    } catch (e) {
-      await _showError(tr('attachment_remove_failed', {'e': '$e'}));
-    }
-  }
-
-  Future<void> _removePendingAttachment(PendingAttachment attachment) async {
-    if (!await _confirmRemoveAttachment(attachment.filename, local: true) ||
-        !mounted) {
-      return;
-    }
-    try {
-      await s.removePendingAttachment(widget.note, attachment);
-      if (attachment.uploadedName case final name?) {
-        _attachmentBytes.remove(name);
-      }
-    } catch (e) {
-      await _showError(tr('attachment_remove_failed', {'e': '$e'}));
-    }
-  }
-
-  Future<void> _removeLocation() async {
-    try {
-      await s.removeLocation(widget.note);
-    } catch (e) {
-      await _showError(tr('location_remove_failed', {'e': '$e'}));
-    }
-  }
-
-  String _formatSize(int size) {
-    if (size < 1024) return '$size B';
-    if (size < 1024 * 1024) return '${(size / 1024).toStringAsFixed(1)} KB';
-    return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
-
-  Future<void> _addMemoReference() async {
-    if (widget.note.isLocal) {
-      await _showError(tr('note_must_sync'));
-      return;
-    }
-    final relatedNote = await showDialog<Note>(
-      context: context,
-      builder: (_) => _MemoSearchDialog(
-        noteId: widget.note.id,
-        excludedIds: widget.note.relatedMemoIds.toSet(),
-      ),
-    );
-    if (relatedNote == null || !mounted) return;
-    try {
-      await s.addMemoReference(widget.note, relatedNote);
-    } catch (e) {
-      await _showError(tr('link_add_failed', {'e': '$e'}));
-    }
-  }
-
-  Widget _linkedMemos({bool compact = false}) {
-    final relationsById = <String, MemoRelation>{};
-    for (final relation in widget.note.relations) {
-      if (relation.type != 'REFERENCE') continue;
-      final id = relation.otherMemoId(widget.note.id);
-      if (id != null && id.isNotEmpty && id != widget.note.id) {
-        relationsById.putIfAbsent(id, () => relation);
-      }
-    }
-
-    Widget tile(String id, MemoRelation relation) {
-      final linkedNote = s.byId(id);
-      final title =
-          linkedNote?.title ??
-          relation.otherMemoSnippet(widget.note.id) ??
-          'Memo $id';
-      return ListTile(
-        dense: compact,
-        leading: const Icon(Icons.sticky_note_2_outlined),
-        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: linkedNote == null ? Text('Memo $id') : null,
-        onTap: linkedNote == null
-            ? null
-            : () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => NoteScreen(note: linkedNote)),
-              ),
-        trailing: IconButton(
-          tooltip: tr('link_remove'),
-          icon: const Icon(Icons.link_off),
-          onPressed: widget.note.busy
-              ? null
-              : () async {
-                  try {
-                    await s.removeMemoReference(relation);
-                  } catch (e) {
-                    await _showError(tr('link_remove_failed', {'e': '$e'}));
-                  }
-                },
-        ),
-      );
-    }
-
-    final entries = relationsById.entries.toList();
-    if (entries.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Divider(height: 1),
-        if (compact)
-          SizedBox(
-            height: 64,
-            child: ListView(
-              children: [
-                for (final entry in entries) tile(entry.key, entry.value),
-              ],
-            ),
-          )
-        else
-          for (final entry in entries) tile(entry.key, entry.value),
-      ],
-    );
-  }
-
-  Widget _imageAttachmentPreview(NoteAttachment attachment) {
-    final future = _attachmentBytes.putIfAbsent(attachment.name, () async {
-      return Uint8List.fromList(await s.fetchAttachment(attachment.name));
-    });
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: InkWell(
-        onTap: () => _openAttachment(attachment),
-        child: SizedBox(
-          width: double.infinity,
-          height: 240,
-          child: FutureBuilder<Uint8List>(
-            future: future,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.broken_image_outlined),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        tr('image_load_failed', {'error': '${snapshot.error}'}),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: tr('reload'),
-                      onPressed: () {
-                        _attachmentBytes.remove(attachment.name);
-                        setState(() {});
-                      },
-                      icon: const Icon(Icons.refresh),
-                    ),
-                  ],
-                );
-              }
-              if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              return Image.memory(
-                snapshot.data!,
-                fit: BoxFit.contain,
-                errorBuilder: (_, error, _) =>
-                    const Center(child: Icon(Icons.broken_image_outlined)),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _pendingImagePreview(PendingAttachment attachment) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    child: SizedBox(
-      width: double.infinity,
-      height: 240,
-      child: Image.file(
-        File(attachment.path),
-        fit: BoxFit.contain,
-        errorBuilder: (_, error, _) =>
-            const Center(child: Icon(Icons.broken_image_outlined)),
-      ),
-    ),
-  );
-
-  Widget _attachmentTile(NoteAttachment attachment, {bool compact = false}) =>
-      ListTile(
-        dense: compact,
-        leading: Icon(
-          attachment.type.startsWith('image/')
-              ? Icons.image_outlined
-              : attachment.type.startsWith('audio/')
-              ? Icons.audiotrack
-              : Icons.insert_drive_file_outlined,
-        ),
-        title: Text(
-          attachment.filename,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text('${attachment.type} · ${_formatSize(attachment.size)}'),
-        trailing: IconButton(
-          tooltip: tr('attachment_remove_tooltip'),
-          icon: const Icon(Icons.delete_outline),
-          onPressed: widget.note.busy
-              ? null
-              : () => _removeAttachment(attachment),
-        ),
-        onTap: widget.note.busy ? null : () => _openAttachment(attachment),
-      );
-
-  Widget _pendingTile(PendingAttachment pending, {bool compact = false}) =>
-      ListTile(
-        dense: compact,
-        leading: const Icon(Icons.cloud_upload_outlined),
-        title: Text(
-          pending.filename,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          pending.uploadedName == null
-              ? tr('sync_pending')
-              : tr('upload_link_pending'),
-        ),
-        trailing: IconButton(
-          tooltip: tr('attachment_remove_tooltip'),
-          icon: const Icon(Icons.delete_outline),
-          onPressed: widget.note.busy
-              ? null
-              : () => _removePendingAttachment(pending),
-        ),
-        onTap: widget.note.busy ? null : () => _openPendingAttachment(pending),
-      );
-
-  Widget _locationTile(
-    NoteLocation location, {
-    bool compact = false,
-  }) => ListTile(
-    dense: compact,
-    leading: const Icon(Icons.location_on_outlined),
-    title: Text(
-      location.placeholder.isEmpty ? tr('location') : location.placeholder,
-    ),
-    subtitle: Text(
-      '${location.latitude.toStringAsFixed(5)}, '
-      '${location.longitude.toStringAsFixed(5)}',
-    ),
-    trailing: IconButton(
-      tooltip: tr('location_remove'),
-      icon: const Icon(Icons.delete_outline),
-      onPressed: widget.note.busy ? null : _removeLocation,
-    ),
-    onTap: () => _openLink(
-      'https://maps.google.com/?q=${location.latitude},${location.longitude}',
-    ),
-  );
-
-  Widget _attachments({bool compact = false}) {
-    final note = widget.note;
-    if (note.attachments.isEmpty &&
-        note.pendingAttachments.isEmpty &&
-        note.location == null) {
-      return const SizedBox.shrink();
-    }
-
-    final items = <Widget>[
-      for (final attachment in note.attachments) ...[
-        if (!compact && attachment.type.startsWith('image/'))
-          _imageAttachmentPreview(attachment),
-        _attachmentTile(attachment, compact: compact),
-      ],
-      for (final pending in note.pendingAttachments) ...[
-        if (!compact && pending.type.startsWith('image/'))
-          _pendingImagePreview(pending),
-        _pendingTile(pending, compact: compact),
-      ],
-      if (note.location case final location?)
-        _locationTile(location, compact: compact),
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Divider(height: 1),
-        if (compact)
-          SizedBox(height: 64, child: ListView(children: items))
-        else
-          ...items,
-      ],
-    );
-  }
-
-  void _wrap(String a, String b) {
-    final sel = c.selection;
-    final t = c.text;
-    if (!sel.isValid) {
-      c.text = '$t$a$b';
-    } else {
-      final mid = t.substring(sel.start, sel.end);
-      c.value = TextEditingValue(
-        text: t.replaceRange(sel.start, sel.end, '$a$mid$b'),
-        selection: TextSelection(
-          baseOffset: sel.start + a.length,
-          extentOffset: sel.start + a.length + mid.length,
-        ),
-      );
-    }
-    _schedule();
-  }
-
-  void _linePrefix(String p) {
-    final t = c.text;
-    final pos = c.selection.isValid ? c.selection.start : t.length;
-    final ls = pos == 0 ? 0 : t.lastIndexOf('\n', pos - 1) + 1;
-    c.value = TextEditingValue(
-      text: t.replaceRange(ls, ls, p),
-      selection: TextSelection.collapsed(offset: pos + p.length),
-    );
-    _schedule();
-  }
-
-  /// level 0 = normaler Text, 1 = H1, 2 = H2. Ersetzt eine vorhandene Überschrift der Zeile.
-  void _setHeading(int level) {
-    final t = c.text;
-    final pos = c.selection.isValid ? c.selection.start : t.length;
-    final ls = pos == 0 ? 0 : t.lastIndexOf('\n', pos - 1) + 1;
-    var le = t.indexOf('\n', ls);
-    if (le == -1) le = t.length;
-    final line = t.substring(ls, le);
-    final m = RegExp(r'^#{1,6}\s*').firstMatch(line);
-    final stripped = m == null ? line : line.substring(m.end);
-    final newLine = '${level == 0 ? '' : '${'#' * level} '}$stripped';
-    final offset = (pos + newLine.length - line.length)
-        .clamp(ls, ls + newLine.length)
-        .toInt();
-    c.value = TextEditingValue(
-      text: t.replaceRange(ls, le, newLine),
-      selection: TextSelection.collapsed(offset: offset),
-    );
-    _schedule();
-  }
-
-  Widget _toolbar(bool assistedEditingEnabled) {
-    Widget b(IconData i, String tip, VoidCallback f) =>
-        IconButton(icon: Icon(i), tooltip: tip, onPressed: f);
-    Widget h(String label, String tip, VoidCallback f, {bool bold = true}) =>
-        Tooltip(
-          message: tip,
-          child: TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(44, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-            ),
-            onPressed: f,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-          ),
-        );
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          ValueListenableBuilder<UndoHistoryValue>(
-            valueListenable: _undo,
-            builder: (_, v, _) => IconButton(
-              icon: const Icon(Icons.undo),
-              tooltip: tr('undo'),
-              onPressed: v.canUndo ? _undo.undo : null,
-            ),
-          ),
-          h('H1', tr('heading1'), () => _setHeading(1)),
-          h('H2', tr('heading2'), () => _setHeading(2)),
-          h('Abc', tr('normal_text'), () => _setHeading(0), bold: false),
-          b(Icons.format_bold, tr('bold'), () => _wrap('**', '**')),
-          b(Icons.format_italic, tr('italic'), () => _wrap('*', '*')),
-          if (assistedEditingEnabled)
-            b(
-              Icons.format_list_bulleted,
-              tr('bullet_list'),
-              () => _linePrefix('- '),
-            ),
-          if (assistedEditingEnabled)
-            b(
-              Icons.format_list_numbered,
-              tr('numbered_list'),
-              () => _linePrefix('1. '),
-            ),
-          if (assistedEditingEnabled)
-            b(
-              Icons.check_box_outlined,
-              tr('task'),
-              () => _linePrefix('- [ ] '),
-            ),
-          b(Icons.link, 'Link', () => _wrap('[', '](https://)')),
-          b(Icons.code, 'Code', () => _wrap('`', '`')),
-          b(Icons.format_quote, tr('quote'), () => _linePrefix('> ')),
-        ],
-      ),
-    );
-  }
+  // --- Inhalt --------------------------------------------------------------------
 
   Widget _body(bool blockMarkdownImages) {
     if (mode != 2) {
@@ -1275,15 +432,23 @@ class _NoteScreenState extends State<NoteScreen> {
                         blockMarkdownImages: blockMarkdownImages,
                       ),
               ),
-            _attachments(),
-            _linkedMemos(),
+            NoteAttachmentSection(
+              note: widget.note,
+              onOpenLink: _openLink,
+            ),
+            NoteRelationSection(note: widget.note, onOpenNote: _openNote),
           ],
         ),
       );
     }
     return Column(
       children: [
-        _toolbar(s.assistedEditingEnabled),
+        NoteToolbar(
+          controller: c,
+          undoController: _undo,
+          assistedEditingEnabled: s.assistedEditingEnabled,
+          onChanged: _schedule,
+        ),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -1303,8 +468,16 @@ class _NoteScreenState extends State<NoteScreen> {
             ),
           ),
         ),
-        _attachments(compact: true),
-        _linkedMemos(compact: true),
+        NoteAttachmentSection(
+          note: widget.note,
+          compact: true,
+          onOpenLink: _openLink,
+        ),
+        NoteRelationSection(
+          note: widget.note,
+          compact: true,
+          onOpenNote: _openNote,
+        ),
       ],
     );
   }
@@ -1313,6 +486,7 @@ class _NoteScreenState extends State<NoteScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final blockMarkdownImages = app.blockMarkdownImages;
+    final matchCount = _searchOpen ? _searchMatches.length : 0;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.note.isLocal ? tr('new_note') : tr('note')),
@@ -1322,18 +496,19 @@ class _NoteScreenState extends State<NoteScreen> {
             icon: Icon(_searchOpen ? Icons.close : Icons.search),
             onPressed: _toggleSearch,
           ),
+          // Sichtbarkeit der Notiz (privat / geschützt / öffentlich / Bereich).
           PopupMenuButton<String>(
             tooltip: tr('visibility_tooltip', {
-              'label': _visibilityLabel(widget.note.visibility),
+              'label': visibilityLabel(widget.note.visibility),
             }),
-            icon: Icon(_visibilityIcon(widget.note.visibility)),
+            icon: Icon(visibilityIcon(widget.note.visibility)),
             onSelected: (visibility) async {
               await s.setVisibility(widget.note, visibility);
             },
             itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'PRIVATE',
-                child: _menuLabel(
+                child: menuLabel(
                   Icons.lock_outline,
                   tr('vis_private'),
                   style: widget.note.visibility == 'PRIVATE'
@@ -1343,7 +518,7 @@ class _NoteScreenState extends State<NoteScreen> {
               ),
               PopupMenuItem(
                 value: 'PUBLIC',
-                child: _menuLabel(
+                child: menuLabel(
                   Icons.public_outlined,
                   tr('vis_public'),
                   style: widget.note.visibility == 'PUBLIC'
@@ -1353,7 +528,7 @@ class _NoteScreenState extends State<NoteScreen> {
               ),
               PopupMenuItem(
                 value: 'PROTECTED',
-                child: _menuLabel(
+                child: menuLabel(
                   Icons.group_outlined,
                   tr('vis_protected'),
                   style: widget.note.visibility == 'PROTECTED'
@@ -1364,7 +539,7 @@ class _NoteScreenState extends State<NoteScreen> {
               if (widget.note.space != null)
                 PopupMenuItem(
                   value: 'SPACE',
-                  child: _menuLabel(
+                  child: menuLabel(
                     Icons.folder_shared_outlined,
                     tr('vis_space'),
                     style: widget.note.visibility == 'SPACE'
@@ -1396,13 +571,13 @@ class _NoteScreenState extends State<NoteScreen> {
                 case 'restore':
                   s.restore(widget.note);
                 case 'space':
-                  _chooseSpace();
+                  chooseSpaceForNote(context, s, widget.note);
               }
             },
             itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'pin',
-                child: _menuLabel(
+                child: menuLabel(
                   Icons.push_pin_outlined,
                   widget.note.pinned ? tr('unpin') : tr('pin'),
                 ),
@@ -1410,7 +585,7 @@ class _NoteScreenState extends State<NoteScreen> {
               if (widget.note.state == NoteState.normal)
                 PopupMenuItem(
                   value: 'archive',
-                  child: _menuLabel(
+                  child: menuLabel(
                     Icons.archive_outlined,
                     tr('archive_action'),
                   ),
@@ -1418,12 +593,12 @@ class _NoteScreenState extends State<NoteScreen> {
               else
                 PopupMenuItem(
                   value: 'restore',
-                  child: _menuLabel(Icons.unarchive_outlined, tr('restore')),
+                  child: menuLabel(Icons.unarchive_outlined, tr('restore')),
                 ),
               if (app.spacesSupported == true)
                 PopupMenuItem(
                   value: 'space',
-                  child: _menuLabel(
+                  child: menuLabel(
                     Icons.folder_open_outlined,
                     tr('assign_space'),
                   ),
@@ -1434,6 +609,7 @@ class _NoteScreenState extends State<NoteScreen> {
       ),
       body: Column(
         children: [
+          // Umschalter Ansicht / Editor / Markdown.
           Padding(
             padding: const EdgeInsets.all(8),
             child: SegmentedButton<int>(
@@ -1441,15 +617,15 @@ class _NoteScreenState extends State<NoteScreen> {
               segments: [
                 ButtonSegment(
                   value: 0,
-                  icon: Icon(Icons.visibility_outlined),
+                  icon: const Icon(Icons.visibility_outlined),
                   label: Text(tr('view')),
                 ),
                 ButtonSegment(
                   value: 1,
-                  icon: Icon(Icons.edit_note),
+                  icon: const Icon(Icons.edit_note),
                   label: Text(tr('mode_editor')),
                 ),
-                ButtonSegment(
+                const ButtonSegment(
                   value: 2,
                   icon: Icon(Icons.code),
                   label: Text('Markdown'),
@@ -1460,68 +636,14 @@ class _NoteScreenState extends State<NoteScreen> {
             ),
           ),
           if (_searchOpen)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Column(
-                children: [
-                  TextField(
-                    controller: _searchController,
-                    autofocus: true,
-                    onChanged: _searchChanged,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      hintText: tr('search_in_this_note'),
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: _searchController.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: tr('clear_search'),
-                              icon: const Icon(Icons.clear),
-                              onPressed: () {
-                                _searchController.clear();
-                                _searchChanged('');
-                              },
-                            ),
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                  ),
-                  if (_searchController.text.trim().isNotEmpty)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _searchMatches.isEmpty
-                                ? tr('no_hits')
-                                : _currentMatch >= 0 &&
-                                      _currentMatch < _searchMatches.length
-                                ? tr('hit_of', {
-                                    'current': '${_currentMatch + 1}',
-                                    'total': '${_searchMatches.length}',
-                                  })
-                                : tr('hits_count', {
-                                    'count': '${_searchMatches.length}',
-                                  }),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: tr('prev_hit'),
-                          onPressed: _searchMatches.isEmpty
-                              ? null
-                              : () => _navigateSearch(-1),
-                          icon: const Icon(Icons.keyboard_arrow_up),
-                        ),
-                        IconButton(
-                          tooltip: tr('next_hit'),
-                          onPressed: _searchMatches.isEmpty
-                              ? null
-                              : () => _navigateSearch(1),
-                          icon: const Icon(Icons.keyboard_arrow_down),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
+            NoteSearchBar(
+              controller: _searchController,
+              matchCount: matchCount,
+              currentMatch: _currentMatch,
+              onChanged: _searchChanged,
+              onClear: _clearSearchText,
+              onPrevious: () => _navigateSearch(-1),
+              onNext: () => _navigateSearch(1),
             ),
           Expanded(child: _body(blockMarkdownImages)),
         ],
@@ -1535,198 +657,4 @@ class _NoteScreenState extends State<NoteScreen> {
           : null,
     );
   }
-}
-
-class _MemoSearchDialog extends StatefulWidget {
-  final String noteId;
-  final Set<String> excludedIds;
-
-  const _MemoSearchDialog({required this.noteId, required this.excludedIds});
-
-  @override
-  State<_MemoSearchDialog> createState() => _MemoSearchDialogState();
-}
-
-class _MemoSearchDialogState extends State<_MemoSearchDialog> {
-  String _query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final candidates = app.notes.where(
-      (note) =>
-          !note.deleted &&
-          !note.isLocal &&
-          note.id != widget.noteId &&
-          !widget.excludedIds.contains(note.id),
-    );
-    final results = filterNotesByQuery(candidates, _query);
-
-    return AlertDialog(
-      title: Text(tr('link_note_title')),
-      content: SizedBox(
-        width: 420,
-        height: 420,
-        child: Column(
-          children: [
-            TextField(
-              autofocus: true,
-              onChanged: (value) => setState(() => _query = value),
-              decoration: InputDecoration(
-                hintText: tr('search_notes'),
-                prefixIcon: Icon(Icons.search),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: results.isEmpty
-                  ? Center(
-                      child: Text(
-                        _query.trim().isEmpty
-                            ? tr('no_notes_available')
-                            : tr('no_matching_notes'),
-                      ),
-                    )
-                  : ListView.builder(
-                      itemCount: results.length,
-                      itemBuilder: (context, index) {
-                        final note = results[index];
-                        return ListTile(
-                          title: Text(
-                            note.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: note.preview.isEmpty
-                              ? null
-                              : Text(
-                                  note.preview,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                          onTap: () => Navigator.pop(context, note),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(tr('cancel')),
-        ),
-      ],
-    );
-  }
-}
-
-class _DrawingDialog extends StatefulWidget {
-  final Uint8List? backgroundBytes;
-
-  const _DrawingDialog({this.backgroundBytes});
-
-  @override
-  State<_DrawingDialog> createState() => _DrawingDialogState();
-}
-
-class _DrawingDialogState extends State<_DrawingDialog> {
-  final _boundaryKey = GlobalKey();
-  final List<Offset?> _points = [];
-  bool _saving = false;
-
-  Future<void> _save() async {
-    setState(() => _saving = true);
-    try {
-      final boundary =
-          _boundaryKey.currentContext!.findRenderObject()!
-              as RenderRepaintBoundary;
-      final image = await boundary.toImage(pixelRatio: 2);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      image.dispose();
-      if (!mounted || data == null) return;
-      Navigator.pop(context, data.buffer.asUint8List());
-    } catch (e) {
-      if (mounted) {
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('drawing_export_failed', {'e': '$e'}))),
-        );
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(tr('drawing')),
-    content: SizedBox(
-      width: 360,
-      height: 360,
-      child: RepaintBoundary(
-        key: _boundaryKey,
-        child: GestureDetector(
-          onPanStart: (details) =>
-              setState(() => _points.add(details.localPosition)),
-          onPanUpdate: (details) =>
-              setState(() => _points.add(details.localPosition)),
-          onPanEnd: (_) => setState(() => _points.add(null)),
-          child: CustomPaint(
-            foregroundPainter: _DrawingPainter(List.of(_points)),
-            child: widget.backgroundBytes == null
-                ? const ColoredBox(
-                    color: Colors.white,
-                    child: SizedBox.expand(),
-                  )
-                : Image.memory(
-                    widget.backgroundBytes!,
-                    fit: BoxFit.contain,
-                    width: double.infinity,
-                    height: double.infinity,
-                  ),
-          ),
-        ),
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: _saving ? null : () => setState(_points.clear),
-        child: Text(tr('clear')),
-      ),
-      TextButton(
-        onPressed: _saving ? null : () => Navigator.pop(context),
-        child: Text(tr('cancel')),
-      ),
-      FilledButton(
-        onPressed: _saving ? null : _save,
-        child: Text(_saving ? tr('saving') : tr('attach')),
-      ),
-    ],
-  );
-}
-
-class _DrawingPainter extends CustomPainter {
-  final List<Offset?> points;
-
-  const _DrawingPainter(this.points);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.black
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    for (var index = 0; index < points.length - 1; index++) {
-      final start = points[index];
-      final end = points[index + 1];
-      if (start != null && end != null) {
-        canvas.drawLine(start, end, paint);
-      } else if (start != null) {
-        canvas.drawCircle(start, paint.strokeWidth / 2, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DrawingPainter oldDelegate) => true;
 }
