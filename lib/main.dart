@@ -1,8 +1,7 @@
-﻿import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/home_screen.dart';
 import 'screens/note_screen.dart';
@@ -139,11 +138,7 @@ class _NotizAppState extends State<NotizApp> with WidgetsBindingObserver {
       title: tr('app_title'),
       locale: effective,        
       supportedLocales: materialSupported,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       themeMode: switch (s.themeSelection) {
         AppTheme.system => ThemeMode.system,
         AppTheme.light || AppTheme.paper => ThemeMode.light,

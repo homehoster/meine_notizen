@@ -57,7 +57,9 @@ dependencies:
   saf_util: ^3.1.1
   flutter_localizations:
     sdk: flutter
-
+  material_ui: any
+  cupertino_ui: any
+  
 flutter_launcher_icons:
   android: true
   ios: true
