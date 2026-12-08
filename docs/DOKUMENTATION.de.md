@@ -1,5 +1,7 @@
 # Code-Dokumentation – Meine Notizen
 
+**Sprache:** [🇩🇪 Deutsch](DOKUMENTATION.de.md) · [🇬🇧 English](DOKUMENTATION.en.md)
+
 Diese Seite beschreibt, **wie die App aufgebaut ist und was sie im Detail tut**. Eine Einführung für Anwender und die Einrichtung der Entwicklungsumgebung stehen in der **[README](../README.md)**.
 
 ## Inhaltsverzeichnis

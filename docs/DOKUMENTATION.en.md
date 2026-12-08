@@ -1,5 +1,7 @@
 # Code Documentation – My Notes
 
+**Language:** [🇩🇪 Deutsch](DOKUMENTATION.de.md) · [🇬🇧 English](DOKUMENTATION.en.md)
+
 This page describes **how the app is structured and what it does in detail**. An introduction for users and the setup of the development environment can be found in the **[README](../README.en.md)**.
 
 > ℹ️ Labels in quotation marks, such as „Meine Notizen öffnen“, are the German texts shown in the app. The app is available in several languages; the labels are quoted here as they appear in the German version.
