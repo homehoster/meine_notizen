@@ -24,7 +24,7 @@ Lädt das gesamte Repository inklusive Historie in einen neuen lokalen Ordner he
 git clone https://github.com
 
 # Oder von Gitea klonen
-git clone https://cloudzuhause.de
+git clone https://git.example.com
 ```
 
 ### Bestehendes lokales Projekt aktualisieren
@@ -94,10 +94,10 @@ Du kannst beliebig viele Server parallel verwalten (z. B. `github` und `origin` 
 
 ```bash
 # Ein neues Ziel hinzufügen (z. B. unter dem Namen "gitea")
-git remote add gitea https://cloudzuhause.de
+git remote add gitea https://git.example.com
 
 # Die Adresse eines bestehenden Ziels ändern (z. B. für "origin")
-git remote set-url origin https://cloudzuhause.de
+git remote set-url origin https://git.example.com
 
 # Ein Ziel aus der lokalen Konfiguration entfernen
 git remote remove origin
@@ -107,7 +107,7 @@ git remote remove origin
 Wenn du ein komplett leeres Repository auf einem neuen Server mit allen Branches und Tags deines lokalen Repos überschreiben willst:
 
 ```bash
-git push --mirror https://cloudzuhause.de
+git push --mirror https://git.example.com
 ```
 
 ---
