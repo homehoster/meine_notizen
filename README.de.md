@@ -163,11 +163,15 @@ Anleitung zur Editor-Einrichtung: <https://docs.flutter.dev/get-started/editor>
 1. **Android Studio** installieren (<https://developer.android.com/studio>). Es bringt das Android SDK mit.
 2. In Android Studio unter *Settings → Languages & Frameworks → Android SDK → SDK Tools* die **Android SDK Command-line Tools** installieren.
 3. **JDK 17** wird für den Gradle-Build benötigt. Das von Android Studio mitgelieferte JDK reicht; alternativ z. B. [Eclipse Temurin](https://adoptium.net).
-4. für Windows: JAVA-PATH in Umgebungsvariablen definieren
-    1. Klicke unter Systemvariablen (oder Benutzervariablen) auf Neu....
-        - Name der Variablen: ```JAVA_HOME```
-        - Wert der Variablen: ```C:\Program Files\Android\Android Studio\jbr (oder dein separater JDK-Pfad)```
-    3. Suche in derselben Liste die Variable Path, klicke auf Bearbeiten -> Neu und füge ```%JAVA_HOME%\bin``` hinzu.
+4. für Windows: 
+    1. JAVA-PATH in Umgebungsvariablen definieren
+        1. Klicke unter Systemvariablen (oder Benutzervariablen) auf Neu....
+            - Name der Variablen: ```JAVA_HOME```
+            - Wert der Variablen: ```C:\Program Files\Android\Android Studio\jbr (oder dein separater JDK-Pfad)```
+        2. Suche in derselben Liste die Variable Path, klicke auf Bearbeiten -> Neu und füge ```%JAVA_HOME%\bin``` hinzu.
+    2. Die Windows-Blockade für Android.exe und SDK aufheben
+        1. **Virenschutz** Android-SDK in ein Standardverzeichnis oder Ordner Pfad\zum\Android-SDK\ als Ausnahme in der Windows-Sicherheit (Viren- & Bedrohungsschutz → Ausschlüsse) hinzufügen
+        2. **Smart App Control** Falls die Datei ```android.exe``` im ```..\Android-SDK\cmdline-tools\latest\bin```-Ordner der cmdline-tools blockiert, in Smart App Control freigeben.
 6. Android SDK verbinden:
    ```bash
    flutter config --android-sdk Pfad\zum\Android-SDK\

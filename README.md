@@ -164,11 +164,13 @@ Editor setup guide: [https://docs.flutter.dev/get-started/editor](https://docs.f
 1. Install **Android Studio** ([https://developer.android.com/studio](https://developer.android.com/studio)). It includes the Android SDK.
 2. In Android Studio, under *Settings → Languages & Frameworks → Android SDK → SDK Tools*, install the **Android SDK Command-line Tools**.
 3. **JDK 17** (or newer) is required for the Gradle build. The JDK bundled with Android Studio is sufficient; alternatively, e.g. [Eclipse Temurin](https://adoptium.net).
-4. For Windows: Define the JAVA path in environment variables
-    1. Under System variables (or User variables), click New....
-        - Variable name: ```JAVA_HOME```
-        - Variable value: ```C:\Program Files\Android\Android Studio\jbr (or your separate JDK path)```
-    2. Find the Path variable in the same list, click Edit -> New, and add ```%JAVA_HOME%\bin```.
+4. for Windows: 
+    1. Define the JAVA path in environment variables
+        1. Under System variables (or User variables), click New....
+            - **Variable name:** ```JAVA_HOME```
+            - **Variable value:** ```C:\Program Files\Android\Android Studio\jbr (or your separate JDK path)```
+        2. Find the Path variable in the same list, click Edit -> New, and add ```%JAVA_HOME%\bin```.
+    2. since Flutter 3.50 
 5. Connect the Android SDK:
    ```bash
    flutter config --android-sdk Path\to\Android-SDK\
