@@ -60,7 +60,7 @@ dependencies:
   material_ui: ^1.13.0
   cupertino_ui: ^1.1.8
   # material_ui: any
-  # cupertino_ui: any
+  # cupertino_ui: any  
   
 flutter_launcher_icons:
   android: true
