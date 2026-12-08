@@ -128,7 +128,11 @@ Der gesamte Code ist in **[Flutter](https://flutter.dev)** (Programmiersprache *
 
 Wenn du den Code selbst ausführen oder weiterentwickeln möchtest, brauchst du die folgenden Werkzeuge.
 
-### 1. Flutter SDK installieren
+### 1. Git installieren
+
+Zum Herunterladen des Repositories: <https://git-scm.com/downloads>
+
+### 2. Flutter SDK installieren
 
 Die offizielle Anleitung deckt Windows, macOS und Linux ab:
 
@@ -144,10 +148,6 @@ flutter doctor
 ```
 
 `flutter doctor` zeigt dir, was noch fehlt (z. B. Android-Lizenzen oder Xcode).
-
-### 2. Git installieren
-
-Zum Herunterladen des Repositories: <https://git-scm.com/downloads>
 
 ### 3. Editor / IDE wählen
 
