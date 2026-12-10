@@ -52,12 +52,12 @@ void main() {
 
     test('removes matching attachment image reference', () {
       const content =
-          'Before\n![Photo](memos/1/file/attachments/test/image.png)\nAfter';
+          'Before\n![Photo](memos/1/file/attachments/image.png)\nAfter';
 
       expect(
         removeAttachmentImageReferences(
           content,
-          'memos/1/file/attachments/test/image.png',
+          'memos/1/file/attachments/image.png',
         ),
         'Before\n\nAfter',
       );
