@@ -7,8 +7,8 @@ import 'package:provider/provider.dart';
 
 import '../services/log.dart';
 import '../state/app_state.dart';
-import '../widgets/app_version_text.dart';
-import '../widgets/language_section.dart';
+import '../components/app_version_text.dart';
+import '../components/language_section.dart';
 import '../services/locales.dart';
 
 class SettingsScreen extends StatefulWidget {

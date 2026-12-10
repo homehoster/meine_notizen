@@ -245,7 +245,7 @@ lib/
 ├── state/                    # State-Management (AppState: Notizen, Sync, Widget)
 ├── services/                 # Server-API, lokaler Speicher, Log
 ├── screens/                  # Bildschirme (Startseite, Notiz, Einstellungen)
-└── widgets/                  # Wiederverwendbare Bausteine (Listen-Ansicht)
+└── components/                  # Wiederverwendbare Bausteine (Listen-Ansicht)
 
 android/app/src/main/
 ├── kotlin/…/                 # MainActivity, Widget (Provider, Service, Aktions-Dialog)

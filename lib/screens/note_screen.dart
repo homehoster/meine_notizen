@@ -12,20 +12,20 @@ import '../models/note.dart';
 import '../models/task_doc.dart';
 import '../services/locales.dart';
 import '../state/app_state.dart';
-import '../widgets/markdown_image_blocker.dart';
-import '../widgets/menu_helpers.dart';
-import '../widgets/note_editor/note_attachment_section.dart';
-import '../widgets/note_editor/note_location_section.dart';
-import '../widgets/note_editor/note_media_actions.dart';
-import '../widgets/note_editor/note_relation_section.dart';
-import '../widgets/note_editor/note_search_bar.dart';
-import '../widgets/note_editor/note_toolbar.dart';
-import '../widgets/task_seg_view.dart';
+import '../components/markdown_image_blocker.dart';
+import '../components/menu_helpers.dart';
+import '../components/note_editor/note_attachment_section.dart';
+import '../components/note_editor/note_location_section.dart';
+import '../components/note_editor/note_media_actions.dart';
+import '../components/note_editor/note_relation_section.dart';
+import '../components/note_editor/note_search_bar.dart';
+import '../components/note_editor/note_toolbar.dart';
+import '../components/note_editor/note_suported_edit.dart';
 
 /// Bildschirm zum Lesen und Bearbeiten einer Notiz.
 ///
 /// Der Bildschirm koordiniert nur. Die Bausteine stehen in
-/// `widgets/note_editor/`:
+/// `components/note_editor/`:
 ///  - `note_toolbar.dart`            – Markdown-Werkzeugleiste
 ///  - `note_search_bar.dart`         – Suche in der Notiz (UI und Treffersuche)
 ///  - `note_attachment_section.dart` – Anhänge, Uploads, Standort
@@ -33,7 +33,7 @@ import '../widgets/task_seg_view.dart';
 ///  - `note_relation_section.dart`   – verknüpfte Notizen
 ///  - `note_media_actions.dart`      – „+“-Menü, Datei/Bild/Audio/Zeichnung
 /// Dialoge liegen in `dialogs/`. Interaktive Listen zeichnet
-/// `widgets/task_seg_view.dart`.
+/// `components/note_editor/note_suported_edit.dart`.
 ///
 /// Drei Modi (`mode`):
 ///  0 = Ansicht (Markdown gerendert, Listen direkt bearbeitbar)

@@ -35,7 +35,7 @@ This page describes **how the app is structured and what it does in detail**. An
 ┌───────────────────────── Flutter (Dart) ──────────────────────────┐
 │                                                                   │
 │  Screens ──► AppState (Provider) ──► LocalStore  (SQLite)         │
-│  + widgets       │                                                │
+│  + components       │                                                │
 │  + dialogs       ├──► SyncService ───► MemosApi ──► Memos server  │
 │                  ├──► BackupService ─► BackupArchive (ZIP)        │
 │                  ├──► AttachmentService (attachment files)        │
@@ -55,7 +55,7 @@ Basic principles:
 - **Markdown as the format:** A note is a single Markdown text (`content`). The list view is only a convenient editing interface on top of it – what is stored is always Markdown.
 - **Local first:** Every change is saved locally first and only then sent to the server (with a delay).
 - **State and work are separate:** `AppState` manages state and settings and coordinates. The actual work (sending, backup, attachment files, widget) is done by small services in `lib/services/`. The public interface of `AppState` stayed the same.
-- **Screens only coordinate:** Large screens are split into building blocks (`lib/widgets/…`) and dialogs (`lib/dialogs/…`).
+- **Screens only coordinate:** Large screens are split into building blocks (`lib/components/…`) and dialogs (`lib/dialogs/…`).
 
 ---
 
@@ -78,7 +78,7 @@ lib/
 │   └── store/                #   SQLite (schema, LocalStore) and backup format (ZIP)
 ├── screens/                  # Screens (home, note, settings)
 ├── dialogs/                  # Dialogs (spaces, views, drawing, link note)
-└── widgets/                  # Reusable building blocks
+└── components/                  # Reusable building blocks
     ├── home/                 #   Side menu, note card, card preview
     └── note_editor/          #   Toolbar, search, attachments, location, relations
 
@@ -114,22 +114,22 @@ android/app/src/main/
 | `screens/home_screen.dart` | Home screen: title bar with search and sync, banners, list of note cards. |
 | `screens/note_screen.dart` | Note screen: coordinates view, editor, Markdown mode, search and the „+“ menu. |
 | `screens/settings_screen.dart` | Server, token, HTTPS switch, appearance, editing, import & export, logging. |
-| **`widgets/home/`** | |
-| `widgets/home/home_drawer.dart` | Side menu: all notes, archive, spaces, views, tags, settings. |
-| `widgets/home/note_card.dart` | Note card with action menu and status icons; `shareNote`. |
-| `widgets/home/note_preview.dart` | Preview on the card (`NotePreview`, `HomeAttachmentPreview`, `TaskPreview`). |
-| **`widgets/note_editor/`** | |
-| `widgets/note_editor/note_toolbar.dart` | Markdown toolbar. |
-| `widgets/note_editor/note_search_bar.dart` | Search bar and `findSearchMatches`. |
-| `widgets/note_editor/note_attachment_section.dart` | Attachments, pending uploads, image preview. |
-| `widgets/note_editor/note_location_section.dart` | Location row and „add location“. |
-| `widgets/note_editor/note_relation_section.dart` | Linked notes and „link note“. |
-| `widgets/note_editor/note_media_actions.dart` | „+“ menu and media actions (file, image, photo, drawing, markup, audio). |
-| **other `widgets/`** | |
-| `widgets/task_seg_view.dart` | Interactive list (tasks, bullet list, numbered list) in the view. |
-| `widgets/menu_helpers.dart` | `menuLabel`, `visibilityIcon`, `visibilityLabel` (previously duplicated in two screens). |
-| `widgets/show_message.dart` | `showMessage`: SnackBar that only appears while the context is still mounted. |
-| `widgets/markdown_image_blocker.dart`, `widgets/app_version_text.dart`, `widgets/language_section.dart` | Image blocking, version display, language selection. |
+| **`components/home/`** | |
+| `components/home/home_drawer.dart` | Side menu: all notes, archive, spaces, views, tags, settings. |
+| `components/home/note_card.dart` | Note card with action menu and status icons; `shareNote`. |
+| `components/home/note_preview.dart` | Preview on the card (`NotePreview`, `HomeAttachmentPreview`, `TaskPreview`). |
+| **`components/note_editor/`** | |
+| `components/note_editor/note_toolbar.dart` | Markdown toolbar. |
+| `components/note_editor/note_search_bar.dart` | Search bar and `findSearchMatches`. |
+| `components/note_editor/note_attachment_section.dart` | Attachments, pending uploads, image preview. |
+| `components/note_editor/note_location_section.dart` | Location row and „add location“. |
+| `components/note_editor/note_relation_section.dart` | Linked notes and „link note“. |
+| `components/note_editor/note_media_actions.dart` | „+“ menu and media actions (file, image, photo, drawing, markup, audio). |
+| **other `components/`** | |
+| `components/note_editor/note_suported_edit.dart` | Interactive list (tasks, bullet list, numbered list) in the view. |
+| `components/menu_helpers.dart` | `menuLabel`, `visibilityIcon`, `visibilityLabel` (previously duplicated in two screens). |
+| `components/show_message.dart` | `showMessage`: SnackBar that only appears while the context is still mounted. |
+| `components/markdown_image_blocker.dart`, `components/app_version_text.dart`, `components/language_section.dart` | Image blocking, version display, language selection. |
 | **`dialogs/`** | |
 | `dialogs/space_dialogs.dart` | Create/edit/delete a space and choose a space for a note. |
 | `dialogs/view_dialogs.dart` | Create/edit a saved view. |
@@ -147,10 +147,10 @@ android/app/src/main/
 | add a **table** | `services/store/schema.dart` (and raise the version) |
 | handle **attachment** storage/loading differently | `services/attachment_service.dart` |
 | change the **widget** (thumbnails, update) | `services/widget_service.dart` and the Kotlin files |
-| add an entry to the **„+“ menu** | `widgets/note_editor/note_media_actions.dart` |
-| extend the **toolbar** | `widgets/note_editor/note_toolbar.dart` |
-| change the **side menu** | `widgets/home/home_drawer.dart` |
-| change the **note card** | `widgets/home/note_card.dart`, `note_preview.dart` |
+| add an entry to the **„+“ menu** | `components/note_editor/note_media_actions.dart` |
+| extend the **toolbar** | `components/note_editor/note_toolbar.dart` |
+| change the **side menu** | `components/home/home_drawer.dart` |
+| change the **note card** | `components/home/note_card.dart`, `note_preview.dart` |
 
 ### Android (`android/app/src/main/`)
 
@@ -432,7 +432,7 @@ Files up to 100 MB are first stored in the app's private storage and then transf
 
 ### Home Screen (`screens/home_screen.dart`)
 
-The home screen is composed of its own building blocks: side menu (`widgets/home/home_drawer.dart`), note card (`widgets/home/note_card.dart`), card preview (`widgets/home/note_preview.dart`) and dialogs (`dialogs/space_dialogs.dart`, `dialogs/view_dialogs.dart`).
+The home screen is composed of its own building blocks: side menu (`components/home/home_drawer.dart`), note card (`components/home/note_card.dart`), card preview (`components/home/note_preview.dart`) and dialogs (`dialogs/space_dialogs.dart`, `dialogs/view_dialogs.dart`).
 
 - **Note cards:** heading plus preview for each note; completed tasks are hidden. Pinned notes appear at the top.
 - **Side menu:** all notes, archive, (if available) Memos spaces, locally stored views and all tags of normal notes. Space, view and tag lists are each limited to a third of the available menu area and scroll if needed; empty lists take no space.
@@ -448,7 +448,7 @@ The home screen is composed of its own building blocks: side menu (`widgets/home
 
 ### Note (`screens/note_screen.dart`)
 
-The screen coordinates modes, saving and search. The building blocks are in `widgets/note_editor/`:
+The screen coordinates modes, saving and search. The building blocks are in `components/note_editor/`:
 
 | Building block | Purpose |
 |----------------|---------|
@@ -484,7 +484,7 @@ Three modes, switchable at the top:
 
 **Title bar:** search in the note, visibility, widget selection and further menu (pin, archive, space).
 
-### Interactive List (`widgets/task_seg_view.dart`)
+### Interactive List (`components/note_editor/note_suported_edit.dart`)
 
 - **Row:** drag handle (drag and drop), checkbox (for tasks; with a „partial“ state if only some subtasks are done), directly editable text field, „+“ for an entry at the same level, menu with **Add subtask** and **Delete**.
 - **Bullet/numbered list:** instead of the checkbox, `-` or the running number is shown.

@@ -257,7 +257,7 @@ lib/
 ├── state/                    # State management (AppState: notes, sync, widget)
 ├── services/                 # Server API, local storage, log
 ├── screens/                  # Screens (home, note, settings)
-└── widgets/                  # Reusable building blocks (list view)
+└── components/                  # Reusable building blocks (list view)
 
 android/app/src/main/
 ├── kotlin/…/                 # MainActivity, widget (provider, service, action dialog)

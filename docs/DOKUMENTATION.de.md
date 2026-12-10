@@ -33,7 +33,7 @@ Diese Seite beschreibt, **wie die App aufgebaut ist und was sie im Detail tut**.
 ┌───────────────────────── Flutter (Dart) ──────────────────────────┐
 │                                                                   │
 │  Screens ──► AppState (Provider) ──► LocalStore  (SQLite)         │
-│  + Widgets       │                                                │
+│  + components       │                                                │
 │  + Dialoge       ├──► SyncService ───► MemosApi ──► Memos-Server  │
 │                  ├──► BackupService ─► BackupArchive (ZIP)        │
 │                  ├──► AttachmentService (Anhang-Dateien)          │
@@ -53,7 +53,7 @@ Grundprinzipien:
 - **Markdown als Format:** Eine Notiz ist ein einziger Markdown-Text (`content`). Die Listen-Ansicht ist nur eine bequeme Bearbeitungsoberfläche darüber – gespeichert wird immer Markdown.
 - **Lokal zuerst:** Jede Änderung wird zuerst lokal gespeichert und erst danach (verzögert) zum Server gesendet.
 - **Zustand und Arbeit getrennt:** `AppState` verwaltet Zustand und Einstellungen und koordiniert. Die eigentliche Arbeit (Senden, Backup, Anhang-Dateien, Widget) erledigen kleine Services in `lib/services/`. Die öffentliche Schnittstelle von `AppState` ist dabei gleich geblieben.
-- **Screens koordinieren nur:** Große Bildschirme sind in Bausteine (`lib/widgets/…`) und Dialoge (`lib/dialogs/…`) aufgeteilt.
+- **Screens koordinieren nur:** Große Bildschirme sind in Bausteine (`lib/components/…`) und Dialoge (`lib/dialogs/…`) aufgeteilt.
 
 ---
 
@@ -76,7 +76,7 @@ lib/
 │   └── store/                #   SQLite (Schema, LocalStore) und Backup-Format (ZIP)
 ├── screens/                  # Bildschirme (Startseite, Notiz, Einstellungen)
 ├── dialogs/                  # Dialoge (Bereiche, Ansichten, Zeichnen, Notiz verknüpfen)
-└── widgets/                  # Wiederverwendbare Bausteine
+└── components/                  # Wiederverwendbare Bausteine
     ├── home/                 #   Seitenmenü, Notizkarte, Kartenvorschau
     └── note_editor/          #   Werkzeugleiste, Suche, Anhänge, Standort, Verknüpfungen
 
@@ -112,22 +112,22 @@ android/app/src/main/
 | `screens/home_screen.dart` | Startseite: Titelleiste mit Suche und Sync, Banner, Liste der Notizkarten. |
 | `screens/note_screen.dart` | Notizbildschirm: koordiniert Ansicht, Editor, Markdown-Modus, Suche und „+“-Menü. |
 | `screens/settings_screen.dart` | Server, Token, HTTPS-Schalter, Darstellung, Bearbeiten, Im- und Export, Logging. |
-| **`widgets/home/`** | |
-| `widgets/home/home_drawer.dart` | Seitenmenü: Alle Notizen, Archiv, Bereiche, Ansichten, Tags, Einstellungen. |
-| `widgets/home/note_card.dart` | Notizkarte mit Aktionsmenü und Statussymbolen; `shareNote`. |
-| `widgets/home/note_preview.dart` | Vorschau auf der Karte (`NotePreview`, `HomeAttachmentPreview`, `TaskPreview`). |
-| **`widgets/note_editor/`** | |
-| `widgets/note_editor/note_toolbar.dart` | Markdown-Werkzeugleiste. |
-| `widgets/note_editor/note_search_bar.dart` | Suchleiste und `findSearchMatches`. |
-| `widgets/note_editor/note_attachment_section.dart` | Anhänge, ausstehende Uploads, Bildvorschau. |
-| `widgets/note_editor/note_location_section.dart` | Standort-Zeile und „Standort hinzufügen“. |
-| `widgets/note_editor/note_relation_section.dart` | Verknüpfte Notizen und „Notiz verknüpfen“. |
-| `widgets/note_editor/note_media_actions.dart` | „+“-Menü und Medien-Aktionen (Datei, Bild, Foto, Zeichnung, Markierung, Audio). |
-| **weitere `widgets/`** | |
-| `widgets/task_seg_view.dart` | Interaktive Liste (Aufgaben, Aufzählung, Nummerierung) in der Ansicht. |
-| `widgets/menu_helpers.dart` | `menuLabel`, `visibilityIcon`, `visibilityLabel` (früher doppelt in zwei Screens). |
-| `widgets/show_message.dart` | `showMessage`: SnackBar, die nur bei noch vorhandenem Context erscheint. |
-| `widgets/markdown_image_blocker.dart`, `widgets/app_version_text.dart`, `widgets/language_section.dart` | Bild-Sperre, Versionsanzeige, Sprachauswahl. |
+| **`components/home/`** | |
+| `components/home/home_drawer.dart` | Seitenmenü: Alle Notizen, Archiv, Bereiche, Ansichten, Tags, Einstellungen. |
+| `components/home/note_card.dart` | Notizkarte mit Aktionsmenü und Statussymbolen; `shareNote`. |
+| `components/home/note_preview.dart` | Vorschau auf der Karte (`NotePreview`, `HomeAttachmentPreview`, `TaskPreview`). |
+| **`components/note_editor/`** | |
+| `components/note_editor/note_toolbar.dart` | Markdown-Werkzeugleiste. |
+| `components/note_editor/note_search_bar.dart` | Suchleiste und `findSearchMatches`. |
+| `components/note_editor/note_attachment_section.dart` | Anhänge, ausstehende Uploads, Bildvorschau. |
+| `components/note_editor/note_location_section.dart` | Standort-Zeile und „Standort hinzufügen“. |
+| `components/note_editor/note_relation_section.dart` | Verknüpfte Notizen und „Notiz verknüpfen“. |
+| `components/note_editor/note_media_actions.dart` | „+“-Menü und Medien-Aktionen (Datei, Bild, Foto, Zeichnung, Markierung, Audio). |
+| **weitere `components/`** | |
+| `components/note_editor/note_suported_edit.dart` | Interaktive Liste (Aufgaben, Aufzählung, Nummerierung) in der Ansicht. |
+| `components/menu_helpers.dart` | `menuLabel`, `visibilityIcon`, `visibilityLabel` (früher doppelt in zwei Screens). |
+| `components/show_message.dart` | `showMessage`: SnackBar, die nur bei noch vorhandenem Context erscheint. |
+| `components/markdown_image_blocker.dart`, `components/app_version_text.dart`, `components/language_section.dart` | Bild-Sperre, Versionsanzeige, Sprachauswahl. |
 | **`dialogs/`** | |
 | `dialogs/space_dialogs.dart` | Bereich anlegen/bearbeiten/löschen und Bereich für eine Notiz wählen. |
 | `dialogs/view_dialogs.dart` | Gespeicherte Ansicht anlegen/bearbeiten. |
@@ -145,10 +145,10 @@ android/app/src/main/
 | eine **Tabelle** ergänzen | `services/store/schema.dart` (und Version erhöhen) |
 | **Anhänge** speichern/laden anders behandeln | `services/attachment_service.dart` |
 | das **Widget** (Thumbnails, Aktualisierung) ändern | `services/widget_service.dart` und Kotlin-Dateien |
-| einen Eintrag im **„+“-Menü** ergänzen | `widgets/note_editor/note_media_actions.dart` |
-| die **Werkzeugleiste** erweitern | `widgets/note_editor/note_toolbar.dart` |
-| das **Seitenmenü** ändern | `widgets/home/home_drawer.dart` |
-| die **Notizkarte** ändern | `widgets/home/note_card.dart`, `note_preview.dart` |
+| einen Eintrag im **„+“-Menü** ergänzen | `components/note_editor/note_media_actions.dart` |
+| die **Werkzeugleiste** erweitern | `components/note_editor/note_toolbar.dart` |
+| das **Seitenmenü** ändern | `components/home/home_drawer.dart` |
+| die **Notizkarte** ändern | `components/home/note_card.dart`, `note_preview.dart` |
 
 ### Android (`android/app/src/main/`)
 
@@ -460,7 +460,7 @@ Dateien mit maximal 100 MB werden zuerst im privaten App-Speicher abgelegt und d
 
 ### Startseite (`screens/home_screen.dart`)
 
-Die Startseite setzt sich aus eigenen Bausteinen zusammen: Seitenmenü (`widgets/home/home_drawer.dart`), Notizkarte (`widgets/home/note_card.dart`), Kartenvorschau (`widgets/home/note_preview.dart`) und Dialoge (`dialogs/space_dialogs.dart`, `dialogs/view_dialogs.dart`).
+Die Startseite setzt sich aus eigenen Bausteinen zusammen: Seitenmenü (`components/home/home_drawer.dart`), Notizkarte (`components/home/note_card.dart`), Kartenvorschau (`components/home/note_preview.dart`) und Dialoge (`dialogs/space_dialogs.dart`, `dialogs/view_dialogs.dart`).
 
 - **Notizkarten:** Pro Notiz Überschrift plus Vorschau; erledigte Aufgaben sind ausgeblendet. Angeheftete Notizen stehen oben.
 - **Seitenmenü:** Alle Notizen, Archiv, (falls verfügbar) Memos-Bereiche, lokale gespeicherte Ansichten und alle Tags normaler Notizen. Bereich-, Ansichts- und Tag-Listen sind jeweils auf ein Drittel der verfügbaren Menüfläche begrenzt und bei Bedarf scrollbar; leere Listen belegen keinen Listenplatz.
@@ -476,7 +476,7 @@ Die Startseite setzt sich aus eigenen Bausteinen zusammen: Seitenmenü (`widgets
 
 ### Notiz (`screens/note_screen.dart`)
 
-Der Bildschirm koordiniert Modi, Speichern und Suche. Die Bausteine liegen in `widgets/note_editor/`:
+Der Bildschirm koordiniert Modi, Speichern und Suche. Die Bausteine liegen in `components/note_editor/`:
 
 | Baustein | Aufgabe |
 |----------|---------|
@@ -512,7 +512,7 @@ Drei Modi, umschaltbar oben:
 
 **Titelleiste:** Suche in der Notiz, Sichtbarkeit, Widget-Auswahl und weiteres Menü (Anheften, Archivieren, Bereich).
 
-### Interaktive Liste (`widgets/task_seg_view.dart`)
+### Interaktive Liste (`components/note_editor/note_suported_edit.dart`)
 
 - **Zeile:** Griff zum Verschieben (Drag-and-drop), Checkbox (bei Aufgaben; mit „teilweise“-Zustand, wenn nur einige Unteraufgaben erledigt sind), direkt bearbeitbares Textfeld, „+“ für einen Eintrag auf gleicher Ebene, Menü mit **Unteraufgabe hinzufügen** und **Löschen**.
 - **Aufzählung/Nummerierung:** Statt der Checkbox erscheint `-` bzw. die laufende Nummer.

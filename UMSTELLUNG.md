@@ -8,11 +8,11 @@ Das ZIP enthält nur **neue und geänderte** Dateien, mit derselben Ordnerstrukt
 lib/dialogs/                 drawing_dialog, memo_search_dialog, space_dialogs, view_dialogs
 lib/services/                attachment_service, backup_service, sync_service, widget_service
 lib/services/store/          backup_archive, local_data, local_store, schema
-lib/widgets/home/            home_drawer, note_card, note_preview
-lib/widgets/note_editor/     note_attachment_section, note_location_section,
+lib/components/home/            home_drawer, note_card, note_preview
+lib/components/note_editor/     note_attachment_section, note_location_section,
                              note_media_actions, note_relation_section,
                              note_search_bar, note_toolbar
-lib/widgets/                 menu_helpers, show_message
+lib/components/                 menu_helpers, show_message
 ```
 
 ## Ersetzt (gleicher Dateiname, neuer Inhalt)
@@ -29,8 +29,8 @@ docs/DOKUMENTATION.en.md
 ## Unverändert (nicht im ZIP)
 
 `main.dart`, `models/*`, `services/api.dart`, `services/log.dart`, `services/locales.dart`,
-`screens/settings_screen.dart`, `widgets/task_seg_view.dart`, `widgets/markdown_image_blocker.dart`,
-`widgets/app_version_text.dart`, `widgets/language_section.dart`, `pubspec.yaml`, alle Android-/iOS-Dateien.
+`screens/settings_screen.dart`, `components/note_editor/note_suported_edit.dart`, `components/markdown_image_blocker.dart`,
+`components/app_version_text.dart`, `components/language_section.dart`, `pubspec.yaml`, alle Android-/iOS-Dateien.
 
 > Die öffentliche Schnittstelle von `AppState` ist gleich geblieben. Deshalb mussten
 > `settings_screen.dart`, `main.dart` und die übrigen Dateien nicht angepasst werden.
@@ -93,7 +93,7 @@ lib/
 │   └── store/                #   SQLite (Schema, LocalStore) und Backup-Format (ZIP)
 ├── screens/                  # Bildschirme (Startseite, Notiz, Einstellungen)
 ├── dialogs/                  # Dialoge (Bereiche, Ansichten, Zeichnen, Notiz verknüpfen)
-└── widgets/                  # Wiederverwendbare Bausteine
+└── components/                  # Wiederverwendbare Bausteine
     ├── home/                 #   Seitenmenü, Notizkarte, Kartenvorschau
     └── note_editor/          #   Werkzeugleiste, Suche, Anhänge, Standort, Verknüpfungen
 
@@ -120,7 +120,7 @@ lib/
 │   └── store/                #   SQLite (schema, LocalStore) and backup format (ZIP)
 ├── screens/                  # Screens (home, note, settings)
 ├── dialogs/                  # Dialogs (spaces, views, drawing, link note)
-└── widgets/                  # Reusable building blocks
+└── components/                  # Reusable building blocks
     ├── home/                 #   Side menu, note card, card preview
     └── note_editor/          #   Toolbar, search, attachments, location, relations
 
