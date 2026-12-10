@@ -17,7 +17,7 @@ import 'note_location_section.dart';
 ///
 /// Zeigt Bilder als große Vorschau (nicht im [compact]-Modus), jeden Anhang
 /// als Zeile mit Öffnen und Entfernen und – wenn vorhanden – den Standort.
-/// Im [compact]-Modus (Markdown-Editor) steht alles in einer 64 px hohen,
+/// Im [compact]-Modus steht alles in einer zweizeiligen,
 /// scrollbaren Liste unter dem Textfeld.
 ///
 /// Der Baustein ist zustandsbehaftet, weil er heruntergeladene Bilder
@@ -69,7 +69,9 @@ class _NoteAttachmentSectionState extends State<NoteAttachmentSection> {
       await _openWithOperatingSystem(file.path, attachment.type);
     } catch (e) {
       _attachmentBytes.remove(attachment.name);
-      if (mounted) showMessage(context, tr('attachment_open_failed', {'e': '$e'}));
+      if (mounted) {
+        showMessage(context, tr('attachment_open_failed', {'e': '$e'}));
+      }
     }
   }
 
@@ -77,7 +79,9 @@ class _NoteAttachmentSectionState extends State<NoteAttachmentSection> {
     try {
       await _openWithOperatingSystem(attachment.path, attachment.type);
     } catch (e) {
-      if (mounted) showMessage(context, tr('attachment_open_failed', {'e': '$e'}));
+      if (mounted) {
+        showMessage(context, tr('attachment_open_failed', {'e': '$e'}));
+      }
     }
   }
 
@@ -127,7 +131,9 @@ class _NoteAttachmentSectionState extends State<NoteAttachmentSection> {
       await _state.removeAttachment(widget.note, attachment);
       _attachmentBytes.remove(attachment.name);
     } catch (e) {
-      if (mounted) showMessage(context, tr('attachment_remove_failed', {'e': '$e'}));
+      if (mounted) {
+        showMessage(context, tr('attachment_remove_failed', {'e': '$e'}));
+      }
     }
   }
 
@@ -142,7 +148,9 @@ class _NoteAttachmentSectionState extends State<NoteAttachmentSection> {
         _attachmentBytes.remove(name);
       }
     } catch (e) {
-      if (mounted) showMessage(context, tr('attachment_remove_failed', {'e': '$e'}));
+      if (mounted) {
+        showMessage(context, tr('attachment_remove_failed', {'e': '$e'}));
+      }
     }
   }
 
@@ -306,7 +314,7 @@ class _NoteAttachmentSectionState extends State<NoteAttachmentSection> {
       children: [
         const Divider(height: 1),
         if (compact)
-          SizedBox(height: 64, child: ListView(children: items))
+          SizedBox(height: 96, child: ListView(primary: false, children: items))
         else
           ...items,
       ],

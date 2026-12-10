@@ -442,7 +442,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             child: FilledButton.icon(
                               icon: const Icon(Icons.check_circle_outline),
                               label: Text(
-                                busy ? tr('checkig') : tr('test_and_save'),
+                                busy ? tr('checking') : tr('test_and_save'),
                               ),
                               onPressed: busy ? null : _save,
                             ),

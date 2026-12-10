@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../dialogs/space_dialogs.dart';
 import '../models/note.dart';
+import '../models/note_toc.dart';
 import '../models/task_doc.dart';
 import '../services/locales.dart';
 import '../state/app_state.dart';
@@ -21,6 +22,8 @@ import '../components/note_editor/note_relation_section.dart';
 import '../components/note_editor/note_search_bar.dart';
 import '../components/note_editor/note_toolbar.dart';
 import '../components/note_editor/note_suported_edit.dart';
+
+const _compactFooterSectionExtent = 97.0;
 
 /// Bildschirm zum Lesen und Bearbeiten einer Notiz.
 ///
@@ -123,9 +126,49 @@ class _NoteScreenState extends State<NoteScreen> {
     }
   }
 
-  void _openNote(Note note) => Navigator.of(
-    context,
-  ).push(MaterialPageRoute(builder: (_) => NoteScreen(note: note)));
+  void _openNote(Note note) =>
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => NoteScreen(note: note)));
+
+  void _navigateToOffset(int offset) {
+    Navigator.of(context).pop();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (mode == 2) {
+        _scrollEditorTo(offset);
+      } else {
+        _scrollViewTo(offset);
+      }
+    });
+  }
+
+  void _closeNoteFromDrawer() {
+    Navigator.of(context).pop();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+    });
+  }
+
+  void _handleMarkdownLink(String? href, NoteNavigation navigation) {
+    final value = href?.trim();
+    if (value != null && value.startsWith('#')) {
+      late final String id;
+      try {
+        id = Uri.decodeComponent(value.substring(1));
+      } on FormatException {
+        _openLink(href);
+        return;
+      }
+      final offset = navigation.anchorOffsets[id];
+      if (offset != null) {
+        _scrollViewTo(offset);
+        return;
+      }
+    }
+    _openLink(href);
+  }
 
   /// Plant das lokale Speichern des Rohtextes ein.
   void _schedule() {
@@ -134,6 +177,7 @@ class _NoteScreenState extends State<NoteScreen> {
       const Duration(milliseconds: 600),
       () => s.saveContent(widget.note, c.text),
     );
+    if (mode == 2 && mounted) setState(() {});
   }
 
   /// Wird nach jeder Änderung an Listen/Textabschnitten aufgerufen:
@@ -142,7 +186,7 @@ class _NoteScreenState extends State<NoteScreen> {
     c.text = serializeDoc(segs);
     _currentMatch = -1;
     _schedule();
-    if (_searchOpen && mounted) setState(() {});
+    if ((_searchOpen || mode == 1) && mounted) setState(() {});
   }
 
   void _setMode(int m) {
@@ -299,9 +343,9 @@ class _NoteScreenState extends State<NoteScreen> {
     final fraction = segLength == 0
         ? 0.0
         : ((charOffset - segStart) / segLength).clamp(0.0, 1.0);
-    final reveal = RenderAbstractViewport.of(
-      box,
-    ).getOffsetToReveal(box, 0.0).offset;
+    final reveal = RenderAbstractViewport.of(box)
+        .getOffsetToReveal(box, 0.0)
+        .offset;
     final goal =
         (reveal + box.size.height * fraction - position.viewportDimension * 0.3)
             .clamp(position.minScrollExtent, position.maxScrollExtent)
@@ -391,54 +435,71 @@ class _NoteScreenState extends State<NoteScreen> {
 
   // --- Inhalt --------------------------------------------------------------------
 
-  Widget _body(bool blockMarkdownImages) {
+  Widget _body(bool blockMarkdownImages, NoteNavigation navigation) {
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
     if (mode != 2) {
       final editing = mode == 1;
-      return SelectionArea(
-        child: ListView(
-          controller: _viewScrollController,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-          children: [
-            for (final seg in segs)
-              KeyedSubtree(
-                key: _segmentKeys.putIfAbsent(seg, GlobalKey.new),
-                child: seg is TextSeg
-                    ? (seg.text.trim().isEmpty && !editing
-                          ? const SizedBox.shrink()
-                          : editing
-                          ? TextField(
-                              controller: _viewController(seg),
-                              maxLines: null,
-                              onChanged: (value) =>
-                                  _viewTextChanged(seg, value),
-                              decoration: const InputDecoration(
-                                border: InputBorder.none,
-                              ),
-                            )
-                          : MarkdownBody(
-                              data: seg.text,
-                              onTapLink: (t, href, title) => _openLink(href),
-                              imageBuilder: blockMarkdownImages
-                                  ? blockedMarkdownImage
-                                  : null,
-                            ))
-                    : TaskSegView(
-                        key: ObjectKey(seg),
-                        seg: seg as TaskSeg,
-                        edit: edit,
-                        onChanged: _changed,
-                        onOpenLink: _openLink,
-                        assistedEditingEnabled: s.assistedEditingEnabled,
-                        blockMarkdownImages: blockMarkdownImages,
-                      ),
+      return Column(
+        children: [
+          Expanded(
+            child: SelectionArea(
+              child: ListView(
+                controller: _viewScrollController,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                children: [
+                  for (final seg in segs)
+                    KeyedSubtree(
+                      key: _segmentKeys.putIfAbsent(seg, GlobalKey.new),
+                      child: seg is TextSeg
+                          ? (seg.text.trim().isEmpty && !editing
+                                ? const SizedBox.shrink()
+                                : editing
+                                ? TextField(
+                                    controller: _viewController(seg),
+                                    maxLines: null,
+                                    onChanged: (value) =>
+                                        _viewTextChanged(seg, value),
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                    ),
+                                  )
+                                : MarkdownBody(
+                                    data: removeHtmlAnchorTags(seg.text),
+                                    onTapLink: (t, href, title) =>
+                                        _handleMarkdownLink(href, navigation),
+                                    imageBuilder: blockMarkdownImages
+                                        ? blockedMarkdownImage
+                                        : null,
+                                  ))
+                          : TaskSegView(
+                              key: ObjectKey(seg),
+                              seg: seg as TaskSeg,
+                              edit: edit,
+                              onChanged: _changed,
+                              onOpenLink: (href) =>
+                                  _handleMarkdownLink(href, navigation),
+                              assistedEditingEnabled: s.assistedEditingEnabled,
+                              textEditable: editing || s.assistedEditingEnabled,
+                              blockMarkdownImages: blockMarkdownImages,
+                            ),
+                    ),
+                ],
               ),
+            ),
+          ),
+          if (!keyboardVisible)
             NoteAttachmentSection(
               note: widget.note,
+              compact: true,
               onOpenLink: _openLink,
             ),
-            NoteRelationSection(note: widget.note, onOpenNote: _openNote),
-          ],
-        ),
+          if (!keyboardVisible)
+            NoteRelationSection(
+              note: widget.note,
+              compact: true,
+              onOpenNote: _openNote,
+            ),
+        ],
       );
     }
     return Column(
@@ -468,16 +529,18 @@ class _NoteScreenState extends State<NoteScreen> {
             ),
           ),
         ),
-        NoteAttachmentSection(
-          note: widget.note,
-          compact: true,
-          onOpenLink: _openLink,
-        ),
-        NoteRelationSection(
-          note: widget.note,
-          compact: true,
-          onOpenNote: _openNote,
-        ),
+        if (!keyboardVisible)
+          NoteAttachmentSection(
+            note: widget.note,
+            compact: true,
+            onOpenLink: _openLink,
+          ),
+        if (!keyboardVisible)
+          NoteRelationSection(
+            note: widget.note,
+            compact: true,
+            onOpenNote: _openNote,
+          ),
       ],
     );
   }
@@ -486,6 +549,25 @@ class _NoteScreenState extends State<NoteScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final blockMarkdownImages = app.blockMarkdownImages;
+    final navigation = buildNoteNavigation(c.text);
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final hasCompactAttachments =
+        !keyboardVisible &&
+        (widget.note.attachments.isNotEmpty ||
+            widget.note.pendingAttachments.isNotEmpty ||
+            widget.note.location != null);
+    final hasCompactMemoLinks =
+        !keyboardVisible &&
+        widget.note.relations.any((relation) {
+          if (relation.type != 'REFERENCE') return false;
+          final memoId = relation.otherMemoId(widget.note.id);
+          return memoId != null &&
+              memoId.isNotEmpty &&
+              memoId != widget.note.id;
+        });
+    final compactFooterHeight =
+        (hasCompactAttachments ? _compactFooterSectionExtent : 0.0) +
+        (hasCompactMemoLinks ? _compactFooterSectionExtent : 0.0);
     final matchCount = _searchOpen ? _searchMatches.length : 0;
     return Scaffold(
       appBar: AppBar(
@@ -645,14 +727,61 @@ class _NoteScreenState extends State<NoteScreen> {
               onPrevious: () => _navigateSearch(-1),
               onNext: () => _navigateSearch(1),
             ),
-          Expanded(child: _body(blockMarkdownImages)),
+          Expanded(child: _body(blockMarkdownImages, navigation)),
         ],
       ),
+      drawer: navigation.entries.isEmpty
+          ? null
+          : Drawer(
+              child: SafeArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ListTile(
+                      leading: IconButton(
+                        tooltip: tr('close_contents'),
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: _closeNoteFromDrawer,
+                      ),
+                      title: Text(
+                        tr('table_of_contents'),
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: navigation.entries.length,
+                        itemBuilder: (context, index) {
+                          final entry = navigation.entries[index];
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsetsDirectional.only(
+                              start: 16.0 + (entry.level - 1) * 16,
+                              end: 16,
+                            ),
+                            title: Text(
+                              entry.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onTap: () => _navigateToOffset(entry.offset),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
       floatingActionButton: mode != 2
-          ? FloatingActionButton(
-              onPressed: _showAddMenu,
-              tooltip: tr('add_entry_tooltip'),
-              child: const Icon(Icons.add),
+          ? Padding(
+              padding: EdgeInsets.only(bottom: compactFooterHeight),
+              child: FloatingActionButton(
+                onPressed: _showAddMenu,
+                tooltip: tr('add_entry_tooltip'),
+                child: const Icon(Icons.add),
+              ),
             )
           : null,
     );

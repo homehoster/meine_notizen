@@ -78,8 +78,9 @@ class NoteRelationSection extends StatelessWidget {
         const Divider(height: 1),
         if (compact)
           SizedBox(
-            height: 64,
+            height: 96,
             child: ListView(
+              primary: false,
               children: [
                 for (final entry in entries) tile(entry.key, entry.value),
               ],

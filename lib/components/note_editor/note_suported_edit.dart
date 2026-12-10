@@ -1,11 +1,12 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
- 
+
 import '../../models/task_doc.dart';
+import '../../models/note_toc.dart';
 import '../markdown_image_blocker.dart';
 import '../../services/locales.dart';
- 
+
 // Interaktive Listen (Aufgaben, Aufzählung, Nummerierung) in der Notizansicht.
 //
 // Aufbau, von außen nach innen:
@@ -20,7 +21,7 @@ import '../../services/locales.dart';
 // (`models/task_doc.dart`) und melden jede Änderung über `onChanged` an den
 // Notizbildschirm. Dieser schreibt die Segmente zurück in den Markdown-Text
 // und plant das Speichern.
- 
+
 /// Gemeinsamer Zustand für das Bearbeiten von Listeneinträgen innerhalb einer Notiz.
 ///
 /// Wird vom Notizbildschirm angelegt und an alle Listen der Notiz gereicht,
@@ -28,23 +29,23 @@ import '../../services/locales.dart';
 class TaskEditCtx {
   /// Eben neu angelegter Eintrag (noch nicht bestätigt) – nur für ihn gibt es Vorschläge.
   Task? fresh;
- 
+
   /// Alle Segmente der Notiz (für die Duplikatsuche).
   /// Als Funktion übergeben, weil sich die Segmentliste im Notizbildschirm
   /// ändert und hier immer der aktuelle Stand gebraucht wird.
   final List<Segment> Function() segments;
- 
+
   /// Vorhandenen Eintrag statt eines neuen verwenden.
   /// Der Notizbildschirm öffnet dann [existing] wieder und verwirft [fresh].
   final void Function(Task fresh, Task existing) reuse;
- 
+
   TaskEditCtx({required this.segments, required this.reuse});
 }
- 
+
 /// Zählt erledigte Einträge samt aller Unteraufgaben (für „Erledigt (n)“).
 int _countDone(List<Task> ts) =>
     ts.fold(0, (n, t) => n + (t.done ? 1 : 0) + _countDone(t.children));
- 
+
 /// Eine zusammenhängende Liste einer Notiz.
 ///
 /// Bei Aufgabenlisten werden erledigte Einträge ausgeblendet und stattdessen
@@ -53,13 +54,14 @@ int _countDone(List<Task> ts) =>
 class TaskSegView extends StatefulWidget {
   final TaskSeg seg;
   final TaskEditCtx edit;
- 
+
   /// Wird nach jeder Änderung aufgerufen (Notiz neu serialisieren und speichern).
   final VoidCallback onChanged;
- 
+
   /// Öffnet einen angetippten Link (die Prüfung der Schemata liegt im Notizbildschirm).
   final ValueChanged<String?> onOpenLink;
   final bool assistedEditingEnabled;
+  final bool textEditable;
   final bool blockMarkdownImages;
   const TaskSegView({
     super.key,
@@ -68,19 +70,20 @@ class TaskSegView extends StatefulWidget {
     required this.onChanged,
     required this.onOpenLink,
     required this.assistedEditingEnabled,
+    required this.textEditable,
     required this.blockMarkdownImages,
   });
- 
+
   @override
   State<TaskSegView> createState() => _TaskSegViewState();
 }
- 
+
 /// Zustand der Liste. Die Zeilen (`_TaskRow`) und Ebenen (`_Level`) rufen
 /// die Aktionen dieser Klasse über `host` auf, damit Logik und Anzeige
 /// getrennt bleiben.
 class _TaskSegViewState extends State<TaskSegView> {
   TaskEditCtx get edit => widget.edit;
- 
+
   /// Nach strukturellen Änderungen (hinzufügen, löschen, umsortieren):
   /// Eltern-Status abgleichen, neu zeichnen und die Notiz informieren.
   void _changed() {
@@ -88,20 +91,20 @@ class _TaskSegViewState extends State<TaskSegView> {
     setState(() {});
     widget.onChanged();
   }
- 
+
   /// Checkbox: Eintrag samt Unteraufgaben umschalten, Eltern nachziehen.
   void _toggle(Task t) {
     toggleTask(widget.seg.roots, t);
     setState(() {});
     widget.onChanged();
   }
- 
+
   /// Text wurde getippt: Vorschläge aktualisieren und speichern.
   void _typed() {
     setState(() {});
     widget.onChanged();
   }
- 
+
   /// Eingabe beendet (Fokus verloren).
   /// Leere Einträge ohne Unterpunkte werden entfernt, sonst wird der Text
   /// von Leerzeichen am Rand befreit.
@@ -115,12 +118,12 @@ class _TaskSegViewState extends State<TaskSegView> {
     }
     _changed();
   }
- 
+
   void _delete(Task t) {
     removeTask(widget.seg.roots, t);
     _changed();
   }
- 
+
   /// Legt unter [parent] eine leere Unteraufgabe an und startet die Eingabe.
   void _addChild(Task parent) {
     final t = Task('');
@@ -128,7 +131,7 @@ class _TaskSegViewState extends State<TaskSegView> {
     edit.fresh = t;
     _changed();
   }
- 
+
   /// Fügt direkt hinter [task] einen leeren Eintrag derselben Ebene ein.
   void _addSibling(List<Task> siblings, Task task) {
     final t = Task('');
@@ -136,7 +139,7 @@ class _TaskSegViewState extends State<TaskSegView> {
     edit.fresh = t;
     _changed();
   }
- 
+
   /// Zeilen des „Erledigt“-Bereichs: erledigte Einträge (und Eltern mit
   /// erledigten Kindern) samt Unteraufgaben, durchgestrichen und eingerückt.
   List<Widget> _doneRows(Task t, int depth) => [
@@ -155,7 +158,7 @@ class _TaskSegViewState extends State<TaskSegView> {
           onChanged: (_) => _toggle(t),
         ),
         title: MarkdownBody(
-          data: t.text,
+          data: removeHtmlAnchorTags(t.text),
           onTapLink: (text, href, title) => widget.onOpenLink(href),
           imageBuilder: widget.blockMarkdownImages
               ? blockedMarkdownImage
@@ -170,7 +173,7 @@ class _TaskSegViewState extends State<TaskSegView> {
       ),
     for (final c in t.children) ..._doneRows(c, depth + 1),
   ];
- 
+
   @override
   Widget build(BuildContext context) {
     // Den „Erledigt“-Bereich gibt es nur bei Aufgabenlisten, nicht bei
@@ -198,7 +201,7 @@ class _TaskSegViewState extends State<TaskSegView> {
     );
   }
 }
- 
+
 /// Eine Ebene von Einträgen: entweder die Wurzel der Liste oder die
 /// Unteraufgaben eines Eintrags (rekursiv eingerückt).
 class _Level extends StatelessWidget {
@@ -210,7 +213,7 @@ class _Level extends StatelessWidget {
     required this.host,
     required this.assistedEditingEnabled,
   });
- 
+
   @override
   Widget build(BuildContext context) {
     // Mit „Assistiertem Bearbeiten“ sind erledigte Einträge ausgeblendet
@@ -237,7 +240,7 @@ class _Level extends StatelessWidget {
         ],
       );
     }
- 
+
     // Ohne Bearbeitungshilfen: einfache Spalte, kein Drag-and-drop.
     if (!assistedEditingEnabled) {
       return Column(
@@ -262,7 +265,7 @@ class _Level extends StatelessWidget {
     );
   }
 }
- 
+
 /// Eine Zeile mit direkt bearbeitbarem Text (kein Popup).
 ///
 /// Zwei Darstellungen: Im Ruhezustand wird der Text als Markdown gerendert
@@ -270,10 +273,10 @@ class _Level extends StatelessWidget {
 /// Fokus, wird die Eingabe übernommen (`_commit`).
 class _TaskRow extends StatefulWidget {
   final Task task;
- 
+
   /// Die Liste, in der dieser Eintrag steht (für „Eintrag auf gleicher Ebene“).
   final List<Task> siblings;
- 
+
   /// Position unter den sichtbaren Einträgen (für Nummerierung und Drag-Griff).
   final int index;
   final _TaskSegViewState host;
@@ -283,26 +286,26 @@ class _TaskRow extends StatefulWidget {
     required this.index,
     required this.host,
   });
- 
+
   @override
   State<_TaskRow> createState() => _TaskRowState();
 }
- 
+
 class _TaskRowState extends State<_TaskRow> {
   late final TextEditingController _c = TextEditingController(
     text: widget.task.text,
   );
   final FocusNode _f = FocusNode();
- 
+
   /// `true` = Textfeld sichtbar, `false` = gerenderter Markdown-Text.
   late bool _editing;
- 
+
   @override
   void initState() {
     super.initState();
     // Neu angelegte Einträge starten direkt im Eingabemodus.
     _editing =
-        widget.host.widget.assistedEditingEnabled &&
+        widget.host.widget.textEditable &&
         widget.host.edit.fresh == widget.task;
     _f.addListener(_onFocus);
     if (_editing) {
@@ -311,18 +314,17 @@ class _TaskRowState extends State<_TaskRow> {
       });
     }
   }
- 
+
   @override
   void didUpdateWidget(covariant _TaskRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // „Assistiertes Bearbeiten“ wurde ausgeschaltet, während getippt wurde:
-    // Eingabe beenden und übernehmen.
-    if (!widget.host.widget.assistedEditingEnabled && _editing) {
+    // Textbearbeitung wurde ausgeschaltet, während getippt wurde.
+    if (!widget.host.widget.textEditable && _editing) {
       _editing = false;
       if (_f.hasFocus) widget.host._commit(widget.task);
     }
   }
- 
+
   /// Fokus verloren → Eingabe übernehmen. Das geschieht erst nach dem
   /// Frame, damit ein kurzer Fokuswechsel (z. B. Tipp auf einen Vorschlag)
   /// die Eingabe nicht vorzeitig beendet.
@@ -334,7 +336,7 @@ class _TaskRowState extends State<_TaskRow> {
       if (mounted && !_f.hasFocus) host._commit(t);
     });
   }
- 
+
   @override
   void dispose() {
     _f.removeListener(_onFocus);
@@ -342,19 +344,20 @@ class _TaskRowState extends State<_TaskRow> {
     _c.dispose();
     super.dispose();
   }
- 
+
   @override
   Widget build(BuildContext context) {
     final t = widget.task;
     final host = widget.host;
     final anyDone = t.children.any((c) => c.done);
     final canEdit = host.widget.assistedEditingEnabled;
+    final canEditText = host.widget.textEditable;
     // Duplikat-Vorschläge gibt es nur für den eben neu angelegten Eintrag:
     // bis zu vier vorhandene Aufgaben, deren Text die Eingabe enthält.
     final matches = canEdit && host.edit.fresh == t
         ? findTasks(host.edit.segments(), t.text, exclude: t).take(4).toList()
         : const <Task>[];
- 
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -418,7 +421,7 @@ class _TaskRowState extends State<_TaskRow> {
                     )
                   // Ruhezustand: gerenderter Text; Antippen startet die Eingabe.
                   : GestureDetector(
-                      onTap: canEdit
+                      onTap: canEditText
                           ? () => setState(() {
                               _editing = true;
                               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -428,7 +431,9 @@ class _TaskRowState extends State<_TaskRow> {
                           : null,
                       child: MarkdownBody(
                         // Leerer Text würde die Zeile auf Höhe 0 schrumpfen.
-                        data: t.text.isEmpty ? ' ' : t.text,
+                        data: removeHtmlAnchorTags(
+                          t.text.isEmpty ? ' ' : t.text,
+                        ),
                         onTapLink: (text, href, title) =>
                             host.widget.onOpenLink(href),
                         imageBuilder: host.widget.blockMarkdownImages
@@ -511,4 +516,3 @@ class _TaskRowState extends State<_TaskRow> {
     );
   }
 }
- 
