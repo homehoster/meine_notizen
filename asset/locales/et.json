@@ -192,6 +192,7 @@
   "https_on": "Krüpteeritud ühendus (soovitatav)",
   "https_off": "Krüpteerimata (HTTP)",
   "http_warning": "Žetoon ja märkmed edastatakse selgtekstina ning teised võivad neid lugeda. Kasuta ainult usaldusväärsetes võrkudes (nt kodvõrk).",
+  "setting_access_token_help": "Memos → Seaded → Minu konto",
   "server_url": "Serveri URL",
   "checking": "Kontrollin …",
   "test_and_save": "Testi ja salvesta",

@@ -192,6 +192,7 @@
   "https_on": "Šifrirana povezava (priporočeno)",
   "https_off": "Nešifrirano (HTTP)",
   "http_warning": "Žeton in opombe se prenašajo v navadnem besedilu in jih lahko preberejo drugi. Uporabljajte samo v zaupanja vrednih omrežjih (npr. domačem omrežju).",
+  "setting_access_token_help": "Memos → Nastavitve → Moj račun",
   "server_url": "URL strežnika",
   "checking": "Preverjanje …",
   "test_and_save": "Preizkusi in shrani",

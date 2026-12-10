@@ -192,6 +192,7 @@
   "https_on": "Conexión cifrada (recomendado)",
   "https_off": "Sin cifrar (HTTP)",
   "http_warning": "El token y las notas se transmiten sin cifrar y otras personas podrían leerlos. Úsalo solo en redes de confianza (por ejemplo, la red de casa).",
+  "setting_access_token_help": "Memos → Configuración → Mi cuenta",
   "server_url": "URL del servidor",
   "checking": "Comprobando …",
   "test_and_save": "Probar y guardar",

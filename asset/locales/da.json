@@ -192,6 +192,7 @@
   "https_on": "Krypteret forbindelse (anbefalet)",
   "https_off": "Ukrypteret (HTTP)",
   "http_warning": "Token og noter sendes i klartekst og kan læses af andre. Brug kun i pålidelige netværk (f.eks. hjemmenetværk).",
+  "setting_access_token_help": "Memos → Indstillinger → Min konto",
   "server_url": "Server-URL",
   "checking": "Kontrollerer …",
   "test_and_save": "Test og gem",

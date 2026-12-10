@@ -192,6 +192,7 @@
   "https_on": "Nasc criptithe (molta)",
   "https_off": "Gan criptiú (HTTP)",
   "http_warning": "Seoltar an comhartha agus na nótaí i gcló simplí, agus is féidir le daoine eile iad a léamh. Úsáid iad i líonraí iontaofa amháin (m.sh. líonra baile).",
+  "setting_access_token_help": "Memos → Socruithe → Mo Chuntas",
   "server_url": "URL an fhreastalaí",
   "checking": "Ag seiceáil …",
   "test_and_save": "Tástáil agus sábháil",

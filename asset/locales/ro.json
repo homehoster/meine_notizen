@@ -192,6 +192,7 @@
   "https_on": "Conexiune criptată (recomandat)",
   "https_off": "Necriptată (HTTP)",
   "http_warning": "Tokenul și notițele sunt transmise în text clar și pot fi citite de alții. Folosește doar în rețele de încredere (de exemplu, rețeaua de acasă).",
+  "setting_access_token_help": "Memos → Setări → Contul meu",
   "server_url": "URL server",
   "checking": "Se verifică …",
   "test_and_save": "Testează și salvează",

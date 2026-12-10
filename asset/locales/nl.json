@@ -192,6 +192,7 @@
   "https_on": "Versleutelde verbinding (aanbevolen)",
   "https_off": "Onversleuteld (HTTP)",
   "http_warning": "Token en notities worden onversleuteld verzonden en kunnen door anderen worden meegelezen. Gebruik dit alleen op vertrouwde netwerken (bijvoorbeeld thuisnetwerk).",
+  "setting_access_token_help": "Memos → Instellingen → Mijn account",
   "server_url": "Server-URL",
   "checking": "Controleren …",
   "test_and_save": "Testen en opslaan",

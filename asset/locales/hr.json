@@ -192,6 +192,7 @@
   "https_on": "Šifrirana veza (preporučeno)",
   "https_off": "Nešifrirano (HTTP)",
   "http_warning": "Token i bilješke prenose se nešifrirano i drugi ih mogu očitati. Koristi samo u pouzdanim mrežama (npr. kućna mreža).",
+  "setting_access_token_help": "Memos → Postavke → Moj račun",
   "server_url": "URL poslužitelja",
   "checking": "Provjera …",
   "test_and_save": "Testiraj i spremi",

@@ -192,6 +192,7 @@
   "https_on": "Konnessjoni enkriptata (rakkomandat)",
   "https_off": "Mhux enkriptata (HTTP)",
   "http_warning": "It-token u n-noti jiġu trażmessi f'test ċar u jistgħu jinqraw minn oħrajn. Uża dan biss f'networks fdati (pereżempju n-network tad-dar).",
+  "setting_access_token_help": "Memos → Settings → Il-Kont Tiegħi",
   "server_url": "URL tas-server",
   "checking": "Qed jiġi ċċekkjat …",
   "test_and_save": "Ittestja u salva",

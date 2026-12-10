@@ -192,6 +192,7 @@
   "https_on": "Šifrované pripojenie (odporúčané)",
   "https_off": "Nešifrované (HTTP)",
   "http_warning": "Token a poznámky sa prenášajú nešifrovane a môžu ich čítať iní. Používajte len v dôveryhodných sieťach (napríklad domácej sieti).",
+  "setting_access_token_help": "Memos → Nastavenia → Môj účet",
   "server_url": "URL servera",
   "checking": "Kontroluje sa …",
   "test_and_save": "Otestovať a uložiť",

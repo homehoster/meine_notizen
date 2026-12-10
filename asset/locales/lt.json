@@ -192,6 +192,7 @@
   "https_on": "Šifruotas ryšys (rekomenduojama)",
   "https_off": "Nešifruotas (HTTP)",
   "http_warning": "Prieigos raktas ir užrašai perduodami įprastu tekstu ir gali būti perskaityti kitų. Naudokite tik patikimuose tinkluose (pvz., namų tinkle).",
+  "setting_access_token_help": "Memos → Nustatymai → Mano paskyra",
   "server_url": "Serverio URL",
   "checking": "Tikrinama …",
   "test_and_save": "Patikrinti ir išsaugoti",

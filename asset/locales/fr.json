@@ -192,6 +192,7 @@
   "https_on": "Connexion chiffrée (recommandé)",
   "https_off": "Non chiffrée (HTTP)",
   "http_warning": "Le jeton et les notes sont transmis en clair et peuvent être lus par des tiers. À utiliser uniquement sur des réseaux de confiance (par ex. réseau domestique).",
+  "setting_access_token_help": "Memos → Paramètres → Mon compte",
   "server_url": "URL du serveur",
   "checking": "Vérification …",
   "test_and_save": "Tester et enregistrer",

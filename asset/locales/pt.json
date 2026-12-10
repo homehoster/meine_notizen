@@ -192,6 +192,7 @@
   "https_on": "Ligação encriptada (recomendado)",
   "https_off": "Não encriptada (HTTP)",
   "http_warning": "O token e as notas são transmitidos em texto simples e podem ser lidos por terceiros. Use apenas em redes de confiança (por exemplo, a rede doméstica).",
+  "setting_access_token_help": "Memos → Configurações → Minha conta",
   "server_url": "URL do servidor",
   "checking": "A verificar …",
   "test_and_save": "Testar e guardar",

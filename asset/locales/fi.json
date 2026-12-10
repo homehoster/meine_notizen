@@ -192,6 +192,7 @@
   "https_on": "Salattu yhteys (suositeltu)",
   "https_off": "Salaamaton (HTTP)",
   "http_warning": "Tunnus ja muistiinpanot siirretään selkokielisenä, ja muut voivat lukea ne. Käytä vain luotettavissa verkoissa, esimerkiksi kotiverkossa.",
+  "setting_access_token_help": "Memos → Asetukset → Oma tili",
   "server_url": "Palvelimen osoite",
   "checking": "Tarkistetaan …",
   "test_and_save": "Testaa ja tallenna",

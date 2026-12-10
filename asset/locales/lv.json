@@ -192,6 +192,7 @@
   "https_on": "Šifrēts savienojums (ieteicams)",
   "https_off": "Nešifrēts (HTTP)",
   "http_warning": "Marķieris un piezīmes tiek pārsūtītas atklātā tekstā, un citi tās var nolasīt. Izmanto tikai uzticamos tīklos (piemēram, mājas tīklā).",
+  "setting_access_token_help": "Memos → Iestatījumi → Mans konts",
   "server_url": "Servera URL",
   "checking": "Pārbauda …",
   "test_and_save": "Pārbaudīt un saglabāt",

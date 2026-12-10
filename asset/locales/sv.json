@@ -192,6 +192,7 @@
   "https_on": "Krypterad anslutning (rekommenderas)",
   "https_off": "Okrypterad (HTTP)",
   "http_warning": "Token och anteckningar överförs i klartext och kan läsas av andra. Använd endast i betrodda nätverk (till exempel hemmanätverket).",
+  "setting_access_token_help": "Memos → Inställningar → Mitt konto",
   "server_url": "Server-URL",
   "checking": "Kontrollerar …",
   "test_and_save": "Testa och spara",

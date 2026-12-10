@@ -192,6 +192,7 @@
   "https_on": "Titkosított kapcsolat (ajánlott)",
   "https_off": "Titkosítatlan (HTTP)",
   "http_warning": "A token és a jegyzetek titkosítatlanul továbbítódnak, mást is elolvashatnak. Csak megbízható hálózaton használd (pl. otthoni hálózat).",
+  "setting_access_token_help": "Memos → Beállítások → Saját fiók",
   "server_url": "Szerver URL",
   "checking": "Ellenőrzés …",
   "test_and_save": "Tesztelés és mentés",

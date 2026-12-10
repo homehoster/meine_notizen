@@ -192,6 +192,7 @@
   "https_on": "Szyfrowane połączenie (zalecane)",
   "https_off": "Bez szyfrowania (HTTP)",
   "http_warning": "Token i notatki są przesyłane jawnym tekstem i mogą zostać odczytane przez innych. Używaj tylko w zaufanych sieciach (np. w sieci domowej).",
+  "setting_access_token_help": "Memos → Ustawienia → Moje konto",
   "server_url": "Adres URL serwera",
   "checking": "Sprawdzanie …",
   "test_and_save": "Testuj i zapisz",

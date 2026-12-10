@@ -192,6 +192,7 @@
   "https_on": "Connessione cifrata (consigliata)",
   "https_off": "Non cifrata (HTTP)",
   "http_warning": "Token e note vengono trasmessi in chiaro e possono essere letti da altri. Usa questa opzione solo su reti affidabili (ad esempio la rete domestica).",
+  "setting_access_token_help": "Memos → Impostazioni → Il mio account",
   "server_url": "URL del server",
   "checking": "Verifica …",
   "test_and_save": "Verifica e salva",

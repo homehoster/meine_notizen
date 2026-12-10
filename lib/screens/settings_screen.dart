@@ -429,11 +429,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             obscureText: true,
                             enableSuggestions: false,
                             autocorrect: false,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               border: OutlineInputBorder(),
                               prefixIcon: Icon(Icons.key_outlined),
                               labelText: 'Access Token',
-                              helperText: 'Memos → Settings → My Account',
+                              helperText: tr('setting_access_token_help'),
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -442,7 +442,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             child: FilledButton.icon(
                               icon: const Icon(Icons.check_circle_outline),
                               label: Text(
-                                busy ? tr('checking') : tr('test_and_save'),
+                                busy ? tr('checkig') : tr('test_and_save'),
                               ),
                               onPressed: busy ? null : _save,
                             ),
