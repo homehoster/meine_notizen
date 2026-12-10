@@ -86,7 +86,7 @@ Die App funktioniert auch ohne Server. Möchtest du deine Notizen mit deiner eig
 
 1. In Memos unter **Settings → My Account** einen **Access Token** erzeugen.
 2. In der App: **Menü → Einstellungen** öffnen.
-3. **Server-URL** eintragen (z. B. `https://memos.example.com`) und den Token einfügen.
+3. **Server-URL** eintragen (z. B. `memos.example.com`) und den Token einfügen.
 4. **Testen & speichern** tippen – die App prüft die Verbindung und startet die erste Synchronisation.
 
 **Gut zu wissen**

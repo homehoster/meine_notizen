@@ -11,7 +11,7 @@ import 'note_preview.dart';
 /// Teilt den Memos-Link einer Notiz über das System-Teilen-Menü.
 Future<void> shareNote(BuildContext context, AppState state, Note note) async {
   final uri = Uri.parse(
-    '${state.baseUrl}memos/${Uri.encodeComponent(note.id)}',
+    '${state.baseUrl}/memos/${Uri.encodeComponent(note.id)}',
   );
   try {
     await SharePlus.instance.share(

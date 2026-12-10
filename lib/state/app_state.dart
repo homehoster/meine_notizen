@@ -68,6 +68,8 @@ class AppState extends ChangeNotifier implements SyncHost {
   bool assistedEditingEnabled = true;
   String language = 'system';
   bool logEnabled = false;
+  bool allowHttpEnabled = false;
+  bool allowBadCertificates = false;
 
   // --- Daten -----------------------------------------------------------------
   @override
@@ -109,7 +111,12 @@ class AppState extends ChangeNotifier implements SyncHost {
   bool get configured => baseUrl.isNotEmpty && token.isNotEmpty;
 
   @override
-  MemosApi get api => MemosApi(baseUrl, token);
+  MemosApi get api => MemosApi(
+    baseUrl,
+    token,
+    allowHttp: allowHttpEnabled,
+    allowBadCertificates: allowBadCertificates,
+  );
 
   @override
   Future<void> persistState() => _persist();
@@ -224,6 +231,8 @@ class AppState extends ChangeNotifier implements SyncHost {
     language = preferences.getString('language') ?? 'system';
     await Locales.load(language);
     logEnabled = preferences.getBool('log') ?? false;
+    allowHttpEnabled = preferences.getBool('allowHttpEnabled') ?? false;
+    allowBadCertificates = preferences.getBool('allowBadCertificates') ?? false;
     automaticBackupsEnabled =
         preferences.getBool('automaticBackupsEnabled') ?? false;
     backupRetentionCount = preferences.getInt('backupRetentionCount') ?? 5;
@@ -248,30 +257,59 @@ class AppState extends ChangeNotifier implements SyncHost {
     notifyListeners();
   }
 
-  Future<void> testConnection(String url, String tok) =>
-      MemosApi(url, tok).ping();
+  void dismissError() {
+    error = null;
+    notifyListeners();
+  }
 
-  Future<void> saveSettings(String url, String tok) async {
+  Future<void> testConnection(
+    String url,
+    String tok, {
+    bool allowHttp = false,
+    bool allowBadCertificates = false,
+  }) => MemosApi(
+    url,
+    tok,
+    allowHttp: allowHttp,
+    allowBadCertificates: allowBadCertificates,
+  ).ping();
+
+  Future<void> saveSettings(
+    String url,
+    String tok, {
+    bool allowHttp = false,
+    bool allowBadCertificates = false,
+  }) async {
     final preferences = await SharedPreferences.getInstance();
     baseUrl = url.trim();
     token = tok.trim();
+    allowHttpEnabled = allowHttp;
+    this.allowBadCertificates = allowBadCertificates;
     spacesSupported = null;
     spaces = [];
     await preferences.setString('url', baseUrl);
+    await preferences.setBool('allowHttpEnabled', allowHttpEnabled);
+    await preferences.setBool(
+      'allowBadCertificates',
+      this.allowBadCertificates,
+    );
     await _secure.write(key: 'token', value: token);
     await _persist();
     notifyListeners();
-    unawaited(sync());
   }
 
   Future<void> clearServerSettings() async {
     final preferences = await SharedPreferences.getInstance();
     baseUrl = '';
     token = '';
+    allowHttpEnabled = false;
+    allowBadCertificates = false;
     error = null;
     spacesSupported = null;
     spaces = [];
     await preferences.remove('url');
+    await preferences.remove('allowHttpEnabled');
+    await preferences.remove('allowBadCertificates');
     await _secure.delete(key: 'token');
     await _persist();
     notifyListeners();
@@ -824,10 +862,8 @@ class AppState extends ChangeNotifier implements SyncHost {
     }
   }
 
-  Future<void> _updateWidget() => _widgets.update(
-    visible: visible,
-    widgetIds: widgetIds,
-  );
+  Future<void> _updateWidget() =>
+      _widgets.update(visible: visible, widgetIds: widgetIds);
 
   // ---------------------------------------------------------------------------
   // Senden und Synchronisation (delegiert an den SyncService)

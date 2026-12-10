@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,9 +23,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController url;
   late final TextEditingController token;
   late bool https;
+  late bool allowHttp;
+  late bool allowBadCertificates;
   bool busy = false;
   bool clearingLog = false;
   bool backupBusy = false;
+  String? saveError;
 
   @override
   void initState() {
@@ -33,7 +36,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final s = context.read<AppState>();
     final saved = s.baseUrl.trim();
     https = !saved.toLowerCase().startsWith('http://');
-    url = TextEditingController(text: saved.isEmpty ? 'https://' : saved);
+    allowHttp = s.allowHttpEnabled;
+    allowBadCertificates = s.allowBadCertificates;
+    final host = saved.replaceFirst(_schemeRe, '');
+    url = TextEditingController(text: host);
     token = TextEditingController(text: s.token);
     url.addListener(_syncSwitchFromUrl);
   }
@@ -47,20 +53,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// Wird das Schema direkt in der URL-Zeile geändert, folgt der Schalter.
   void _syncSwitchFromUrl() {
-    final t = url.text.trim().toLowerCase();
-    final next = t.startsWith('http://')
-        ? false
-        : t.startsWith('https://')
-        ? true
-        : https;
-    if (next != https) setState(() => https = next);
+    final raw = url.text.trim();
+    final match = _schemeRe.firstMatch(raw);
+    if (match != null) {
+      final scheme = match.group(1)!.toLowerCase();
+      final host = raw.substring(match.end);
+      if (url.text != host) {
+        url.removeListener(_syncSwitchFromUrl);
+        url.text = host;
+        url.selection = TextSelection.collapsed(offset: host.length);
+        url.addListener(_syncSwitchFromUrl);
+      }
+      final next = scheme == 'https';
+      if (next != https) {
+        setState(() => https = next);
+      }
+      setState(() => allowHttp = scheme == 'http');
+    }
   }
 
   /// Schalter umgelegt: Schema in der URL-Zeile ersetzen.
   void _setHttps(bool value) {
     final host = url.text.trim().replaceFirst(_schemeRe, '');
-    setState(() => https = value);
-    url.text = '${value ? 'https' : 'http'}://$host';
+    setState(() {
+      https = value;
+      allowHttp = !value;
+    });
+    url.text = host;
   }
 
   /// Ergänzt ein fehlendes Schema passend zum Schalter und vereinheitlicht es.
@@ -78,16 +97,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _save() async {
     final s = context.read<AppState>();
     final msg = ScaffoldMessenger.of(context);
-    setState(() => busy = true);
+    setState(() {
+      busy = true;
+      saveError = null;
+    });
     try {
       final u = _withScheme(url.text);
-      await s.testConnection(u, token.text);
-      await s.saveSettings(u, token.text);
+      await s.testConnection(
+        u,
+        token.text,
+        allowHttp: allowHttp,
+        allowBadCertificates: allowBadCertificates,
+      );
+      await s.saveSettings(
+        u,
+        token.text,
+        allowHttp: allowHttp,
+        allowBadCertificates: allowBadCertificates,
+      );
+      await s.sync();
+      if (s.error != null) {
+        throw Exception(s.error);
+      }
       msg.showSnackBar(SnackBar(content: Text(tr('connected_saved'))));
     } catch (e) {
-      msg.showSnackBar(
-        SnackBar(content: Text(tr('error_prefix', {'e': '$e'}))),
-      );
+      if (mounted) {
+        setState(() {
+          saveError = tr('error_prefix', {'e': '$e'});
+        });
+      }
     }
     if (mounted) setState(() => busy = false);
   }
@@ -115,8 +153,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (ok != true) return;
     await s.clearServerSettings();
     if (!mounted) return;
-    setState(() => https = true);
-    url.text = 'https://';
+    setState(() {
+      https = true;
+      allowHttp = false;
+      allowBadCertificates = false;
+    });
+    url.text = '';
     token.clear();
     msg.showSnackBar(SnackBar(content: Text(tr('creds_deleted'))));
   }
@@ -291,344 +333,419 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final s = context.watch<AppState>();
     final scheme = Theme.of(context).colorScheme;
     final messenger = ScaffoldMessenger.of(context);
+    final displayError = saveError ?? s.error;
     return Scaffold(
       appBar: AppBar(title: Text(tr('settings'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: Stack(
         children: [
-          _SectionHeader(
-            title: tr('sec_sync'),
-            icon: Icons.cloud_sync_outlined,
-          ),
-          _SubsectionHeader(
-            title: tr('sec_connection'),
-            icon: Icons.dns_outlined,
-          ),
-          Card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SwitchListTile(
-                  secondary: Icon(
-                    https ? Icons.lock_outline : Icons.lock_open_outlined,
-                    color: https ? null : scheme.error,
-                  ),
-                  title: Text(tr('use_https')),
-                  subtitle: Text(https ? tr('https_on') : tr('https_off')),
-                  value: https,
-                  onChanged: _setHttps,
-                ),
-                if (!https)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          size: 18,
-                          color: scheme.error,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            tr('http_warning'),
-                            style: TextStyle(fontSize: 12, color: scheme.error),
-                          ),
-                        ),
-                      ],
+          ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            children: [
+              _SectionHeader(
+                title: tr('sec_sync'),
+                icon: Icons.cloud_sync_outlined,
+              ),
+              _SubsectionHeader(
+                title: tr('sec_connection'),
+                icon: Icons.dns_outlined,
+              ),
+              Card(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SwitchListTile(
+                      secondary: Icon(
+                        https ? Icons.lock_outline : Icons.lock_open_outlined,
+                        color: https ? null : scheme.error,
+                      ),
+                      title: Text(tr('use_https')),
+                      subtitle: Text(https ? tr('https_on') : tr('https_off')),
+                      value: https,
+                      onChanged: _setHttps,
                     ),
-                  ),
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.all(16),
+                    if (!https)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              size: 18,
+                              color: scheme.error,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                tr('http_warning'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: scheme.error,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (https)
+                      SwitchListTile(
+                        secondary: Icon(
+                          allowBadCertificates
+                              ? Icons.warning_amber_rounded
+                              : Icons.verified_user_outlined,
+                          color: allowBadCertificates ? scheme.error : null,
+                        ),
+                        title: Text(tr('allow_self_signed')),
+                        subtitle: Text(
+                          allowBadCertificates
+                              ? tr('allow_self_signed_on')
+                              : tr('allow_self_signed_off'),
+                        ),
+                        value: allowBadCertificates,
+                        onChanged: (value) {
+                          setState(() => allowBadCertificates = value);
+                        },
+                      ),
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          TextField(
+                            controller: url,
+                            keyboardType: TextInputType.url,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            decoration: InputDecoration(
+                              border: OutlineInputBorder(),
+                              prefixIcon: Icon(Icons.link),
+                              labelText: tr('server_url'),
+                              hintText: 'memos.example.com',
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: token,
+                            obscureText: true,
+                            enableSuggestions: false,
+                            autocorrect: false,
+                            decoration: const InputDecoration(
+                              border: OutlineInputBorder(),
+                              prefixIcon: Icon(Icons.key_outlined),
+                              labelText: 'Access Token',
+                              helperText: 'Memos → Settings → My Account',
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              icon: const Icon(Icons.check_circle_outline),
+                              label: Text(
+                                busy ? tr('checking') : tr('test_and_save'),
+                              ),
+                              onPressed: busy ? null : _save,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              _SubsectionHeader(
+                title: tr('sec_credentials'),
+                icon: Icons.vpn_key_outlined,
+              ),
+              Card(
+                child: ListTile(
+                  enabled: !busy,
+                  leading: Icon(Icons.delete_outline, color: scheme.error),
+                  title: Text(tr('delete_creds')),
+                  subtitle: Text(tr('local_notes_kept')),
+                  onTap: busy ? null : _clear,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const LanguageSection(),
+              const SizedBox(height: 16),
+              _SectionHeader(
+                title: tr('sec_appearance'),
+                icon: Icons.palette_outlined,
+              ),
+              Card(
+                child: RadioGroup<AppTheme>(
+                  groupValue: s.themeSelection,
+                  onChanged: (mode) {
+                    if (mode != null) s.setTheme(mode);
+                  },
                   child: Column(
                     children: [
-                      TextField(
-                        controller: url,
-                        keyboardType: TextInputType.url,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        decoration: InputDecoration(
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.link),
-                          labelText: tr('server_url'),
-                          hintText: 'https://memos.example.com',
-                        ),
+                      RadioListTile<AppTheme>(
+                        secondary: Icon(Icons.light_mode_outlined),
+                        title: Text(tr('theme_light')),
+                        value: AppTheme.light,
                       ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: token,
-                        obscureText: true,
-                        enableSuggestions: false,
-                        autocorrect: false,
-                        decoration: const InputDecoration(
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.key_outlined),
-                          labelText: 'Access Token',
-                          helperText: 'Memos → Settings → My Account',
-                        ),
+                      RadioListTile<AppTheme>(
+                        secondary: Icon(Icons.dark_mode_outlined),
+                        title: Text(tr('theme_dark')),
+                        value: AppTheme.dark,
                       ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          icon: const Icon(Icons.check_circle_outline),
-                          label: Text(
-                            busy ? tr('checking') : tr('test_and_save'),
-                          ),
-                          onPressed: busy ? null : _save,
-                        ),
+                      RadioListTile<AppTheme>(
+                        secondary: Icon(Icons.menu_book_outlined),
+                        title: Text(tr('theme_paper')),
+                        subtitle: Text(tr('theme_paper_sub')),
+                        value: AppTheme.paper,
+                      ),
+                      RadioListTile<AppTheme>(
+                        secondary: Icon(Icons.settings_brightness_outlined),
+                        title: Text(tr('theme_system')),
+                        value: AppTheme.system,
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          _SubsectionHeader(
-            title: tr('sec_credentials'),
-            icon: Icons.vpn_key_outlined,
-          ),
-          Card(
-            child: ListTile(
-              enabled: !busy,
-              leading: Icon(Icons.delete_outline, color: scheme.error),
-              title: Text(tr('delete_creds')),
-              subtitle: Text(tr('local_notes_kept')),
-              onTap: busy ? null : _clear,
-            ),
-          ),
-          const SizedBox(height: 16),
-          const LanguageSection(),
-          const SizedBox(height: 16),
-          _SectionHeader(
-            title: tr('sec_appearance'),
-            icon: Icons.palette_outlined,
-          ),
-          Card(
-            child: RadioGroup<AppTheme>(
-              groupValue: s.themeSelection,
-              onChanged: (mode) {
-                if (mode != null) s.setTheme(mode);
-              },
-              child: Column(
-                children: [
-                  RadioListTile<AppTheme>(
-                    secondary: Icon(Icons.light_mode_outlined),
-                    title: Text(tr('theme_light')),
-                    value: AppTheme.light,
-                  ),
-                  RadioListTile<AppTheme>(
-                    secondary: Icon(Icons.dark_mode_outlined),
-                    title: Text(tr('theme_dark')),
-                    value: AppTheme.dark,
-                  ),
-                  RadioListTile<AppTheme>(
-                    secondary: Icon(Icons.menu_book_outlined),
-                    title: Text(tr('theme_paper')),
-                    subtitle: Text(tr('theme_paper_sub')),
-                    value: AppTheme.paper,
-                  ),
-                  RadioListTile<AppTheme>(
-                    secondary: Icon(Icons.settings_brightness_outlined),
-                    title: Text(tr('theme_system')),
-                    value: AppTheme.system,
-                  ),
-                ],
               ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          _SectionHeader(
-            title: tr('sec_editing'),
-            icon: Icons.edit_note_outlined,
-          ),
-          Card(
-            child: SwitchListTile(
-              secondary: const Icon(Icons.playlist_add_check_outlined),
-              title: Text(tr('assisted_editing')),
-              subtitle: Text(tr('assisted_editing_sub')),
-              value: s.assistedEditingEnabled,
-              onChanged: s.setAssistedEditingEnabled,
-            ),
-          ),
-          const SizedBox(height: 16),
-          _SectionHeader(
-            title: tr('sec_import_export'),
-            icon: Icons.import_export_outlined,
-          ),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  enabled: !backupBusy,
-                  leading: Icon(
-                    s.backupFolderError == null
-                        ? Icons.folder_open_outlined
-                        : Icons.warning_amber_rounded,
-                    color: s.backupFolderError == null ? null : scheme.error,
-                  ),
-                  title: Text(tr('backup_folder_set')),
-                  subtitle: Text(
-                    s.backupFolderError ??
-                        (s.backupFolderUri == null
-                            ? tr('no_target')
-                            : tr('folder_ok')),
-                    style: s.backupFolderError == null
-                        ? null
-                        : TextStyle(color: scheme.error),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: backupBusy ? null : _chooseBackupFolder,
+              const SizedBox(height: 16),
+              _SectionHeader(
+                title: tr('sec_editing'),
+                icon: Icons.edit_note_outlined,
+              ),
+              Card(
+                child: SwitchListTile(
+                  secondary: const Icon(Icons.playlist_add_check_outlined),
+                  title: Text(tr('assisted_editing')),
+                  subtitle: Text(tr('assisted_editing_sub')),
+                  value: s.assistedEditingEnabled,
+                  onChanged: s.setAssistedEditingEnabled,
                 ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  secondary: const Icon(Icons.backup_outlined),
-                  title: Text(tr('auto_backup')),
-                  subtitle: Text(tr('auto_backup_sub')),
-                  value: s.automaticBackupsEnabled,
-                  onChanged: backupBusy || s.backupFolderUri == null
-                      ? null
-                      : (value) async {
-                          try {
-                            await s.setAutomaticBackupsEnabled(value);
-                          } catch (error) {
-                            if (mounted) {
-                              messenger.showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    tr('setting_failed', {'error': '$error'}),
-                                  ),
-                                ),
-                              );
-                            }
-                          }
-                        },
-                ),
-                ListTile(
-                  enabled: !backupBusy && s.automaticBackupsEnabled,
-                  leading: const Icon(Icons.history_outlined),
-                  title: Text(tr('retained_versions')),
-                  trailing: DropdownButton<int>(
-                    value: s.backupRetentionCount,
-                    onChanged: !s.automaticBackupsEnabled || backupBusy
-                        ? null
-                        : (value) {
-                            if (value != null) s.setBackupRetentionCount(value);
-                          },
-                    items: [
-                      for (var count = 2; count <= 10; count++)
-                        DropdownMenuItem(value: count, child: Text('$count')),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  enabled: !backupBusy && s.backupFolderUri != null,
-                  leading: const Icon(Icons.save_alt_outlined),
-                  title: Text(tr('export_now')),
-                  subtitle: Text(tr('export_now_sub')),
-                  onTap: backupBusy ? null : _exportBackup,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  enabled: !backupBusy,
-                  leading: const Icon(Icons.folder_zip_outlined),
-                  title: Text(tr('backup_import')),
-                  subtitle: Text(tr('backup_import_sub')),
-                  onTap: backupBusy ? null : _importBackup,
-                ),
-                if (backupBusy)
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    child: LinearProgressIndicator(),
-                  ),
-                if (s.backupError != null)
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      s.backupError!,
-                      style: TextStyle(color: scheme.error),
+              ),
+              const SizedBox(height: 16),
+              _SectionHeader(
+                title: tr('sec_import_export'),
+                icon: Icons.import_export_outlined,
+              ),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      enabled: !backupBusy,
+                      leading: Icon(
+                        s.backupFolderError == null
+                            ? Icons.folder_open_outlined
+                            : Icons.warning_amber_rounded,
+                        color: s.backupFolderError == null
+                            ? null
+                            : scheme.error,
+                      ),
+                      title: Text(tr('backup_folder_set')),
+                      subtitle: Text(
+                        s.backupFolderError ??
+                            (s.backupFolderUri == null
+                                ? tr('no_target')
+                                : tr('folder_ok')),
+                        style: s.backupFolderError == null
+                            ? null
+                            : TextStyle(color: scheme.error),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: backupBusy ? null : _chooseBackupFolder,
                     ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.backup_outlined),
+                      title: Text(tr('auto_backup')),
+                      subtitle: Text(tr('auto_backup_sub')),
+                      value: s.automaticBackupsEnabled,
+                      onChanged: backupBusy || s.backupFolderUri == null
+                          ? null
+                          : (value) async {
+                              try {
+                                await s.setAutomaticBackupsEnabled(value);
+                              } catch (error) {
+                                if (mounted) {
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        tr('setting_failed', {
+                                          'error': '$error',
+                                        }),
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                    ),
+                    ListTile(
+                      enabled: !backupBusy && s.automaticBackupsEnabled,
+                      leading: const Icon(Icons.history_outlined),
+                      title: Text(tr('retained_versions')),
+                      trailing: DropdownButton<int>(
+                        value: s.backupRetentionCount,
+                        onChanged: !s.automaticBackupsEnabled || backupBusy
+                            ? null
+                            : (value) {
+                                if (value != null) {
+                                  s.setBackupRetentionCount(value);
+                                }
+                              },
+                        items: [
+                          for (var count = 2; count <= 10; count++)
+                            DropdownMenuItem(
+                              value: count,
+                              child: Text('$count'),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      enabled: !backupBusy && s.backupFolderUri != null,
+                      leading: const Icon(Icons.save_alt_outlined),
+                      title: Text(tr('export_now')),
+                      subtitle: Text(tr('export_now_sub')),
+                      onTap: backupBusy ? null : _exportBackup,
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      enabled: !backupBusy,
+                      leading: const Icon(Icons.folder_zip_outlined),
+                      title: Text(tr('backup_import')),
+                      subtitle: Text(tr('backup_import_sub')),
+                      onTap: backupBusy ? null : _importBackup,
+                    ),
+                    if (backupBusy)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        child: LinearProgressIndicator(),
+                      ),
+                    if (s.backupError != null)
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          s.backupError!,
+                          style: TextStyle(color: scheme.error),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              _SectionHeader(
+                title: tr('sec_privacy'),
+                icon: Icons.privacy_tip_outlined,
+              ),
+              Card(
+                child: SwitchListTile(
+                  secondary: const Icon(Icons.hide_image_outlined),
+                  title: Text(tr('block_images')),
+                  subtitle: Text(tr('block_images_sub')),
+                  value: s.blockMarkdownImages,
+                  onChanged: s.setBlockMarkdownImages,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _SectionHeader(
+                title: tr('sec_diagnostics'),
+                icon: Icons.bug_report_outlined,
+              ),
+              Card(
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      secondary: const Icon(Icons.description_outlined),
+                      title: Text(tr('logging_enable')),
+                      subtitle: Text(tr('logging_sub')),
+                      value: s.logEnabled,
+                      onChanged: s.setLogEnabled,
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.share,
+                        color: Colors.deepPurple,
+                      ),
+                      title: Text(tr('log_share')),
+                      subtitle: Text(tr('log_share_sub')),
+                      onTap: () async {
+                        final msg = ScaffoldMessenger.of(context);
+                        final ok = await LogService.share();
+                        if (!ok) {
+                          msg.showSnackBar(
+                            SnackBar(content: Text(tr('no_logs'))),
+                          );
+                        }
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      enabled: !clearingLog,
+                      leading: Icon(Icons.delete_outline, color: scheme.error),
+                      title: Text(tr('log_delete')),
+                      subtitle: Text(tr('log_delete_sub')),
+                      onTap: clearingLog ? null : _clearLog,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              _SectionHeader(title: tr('sec_info'), icon: Icons.info_outline),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr('my_notes'),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      const AppVersionText(),
+                      const SizedBox(height: 4),
+                      Text(tr('about_text')),
+                    ],
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          _SectionHeader(
-            title: tr('sec_privacy'),
-            icon: Icons.privacy_tip_outlined,
-          ),
-          Card(
-            child: SwitchListTile(
-              secondary: const Icon(Icons.hide_image_outlined),
-              title: Text(tr('block_images')),
-              subtitle: Text(tr('block_images_sub')),
-              value: s.blockMarkdownImages,
-              onChanged: s.setBlockMarkdownImages,
-            ),
-          ),
-          const SizedBox(height: 16),
-          _SectionHeader(
-            title: tr('sec_diagnostics'),
-            icon: Icons.bug_report_outlined,
-          ),
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  secondary: const Icon(Icons.description_outlined),
-                  title: Text(tr('logging_enable')),
-                  subtitle: Text(tr('logging_sub')),
-                  value: s.logEnabled,
-                  onChanged: s.setLogEnabled,
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.share, color: Colors.deepPurple),
-                  title: Text(tr('log_share')),
-                  subtitle: Text(tr('log_share_sub')),
-                  onTap: () async {
-                    final msg = ScaffoldMessenger.of(context);
-                    final ok = await LogService.share();
-                    if (!ok) {
-                      msg.showSnackBar(SnackBar(content: Text(tr('no_logs'))));
-                    }
-                  },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  enabled: !clearingLog,
-                  leading: Icon(Icons.delete_outline, color: scheme.error),
-                  title: Text(tr('log_delete')),
-                  subtitle: Text(tr('log_delete_sub')),
-                  onTap: clearingLog ? null : _clearLog,
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          _SectionHeader(title: tr('sec_info'), icon: Icons.info_outline),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tr('my_notes'),
-                    style: Theme.of(context).textTheme.titleMedium,
+          if (displayError != null)
+            Positioned(
+              top: 8,
+              left: 8,
+              right: 8,
+              child: Material(
+                elevation: 8,
+                borderRadius: BorderRadius.circular(8),
+                color: scheme.errorContainer,
+                child: ListTile(
+                  leading: Icon(
+                    Icons.error_outline,
+                    color: scheme.onErrorContainer,
                   ),
-                  const SizedBox(height: 4),
-                  const AppVersionText(),
-                  const SizedBox(height: 4),
-                  Text(tr('about_text')),
-                ],
+                  title: Text(
+                    displayError,
+                    style: TextStyle(
+                      color: scheme.onErrorContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: IconButton(
+                    tooltip: tr('cancel'),
+                    onPressed: () {
+                      setState(() => saveError = null);
+                      s.dismissError();
+                    },
+                    icon: Icon(Icons.close, color: scheme.onErrorContainer),
+                  ),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

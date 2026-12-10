@@ -1,8 +1,9 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 
 import '../models/note.dart';
 import '../models/space.dart';
@@ -25,17 +26,37 @@ class MemosApi {
   final String base;
   final String token;
 
-  MemosApi(String url, String token) : this._(url, token, null);
+  MemosApi(
+    String url,
+    String token, {
+    bool allowHttp = false,
+    bool allowBadCertificates = false,
+  }) : this._(
+         url,
+         token,
+         allowHttp,
+         allowBadCertificates ? _createInsecureClient() : null,
+       );
 
   MemosApi.withClient(String url, String token, http.Client client)
-    : this._(url, token, client);
+    : this._(url, token, true, client);
 
-  MemosApi._(String url, this.token, this._client)
-    : base = normalizeBaseUrl(url) {
+  MemosApi._(String url, this.token, bool allowHttp, this._client)
+    : base = normalizeBaseUrl(url, allowHttp: allowHttp) {
     LogService.log('MemosApi: Eingabe-URL="$url" -> verwendet="$base"');
   }
 
-  static String normalizeBaseUrl(String url) {
+  static http.Client _createInsecureClient() {
+    final httpClient = HttpClient();
+    httpClient.badCertificateCallback = (
+      X509Certificate certificate,
+      String host,
+      int port,
+    ) => true;
+    return IOClient(httpClient);
+  }
+
+  static String normalizeBaseUrl(String url, {bool allowHttp = false}) {
     var u = url.replaceAll(RegExp(r'\s+'), '');
     if (!u.startsWith('http://') && !u.startsWith('https://')) {
       u = 'https://$u';
@@ -46,6 +67,9 @@ class MemosApi {
         uri.host.isEmpty ||
         (uri.scheme != 'http' && uri.scheme != 'https')) {
       throw FormatException(tr('invalid_server_url'));
+    }
+    if (uri.scheme == 'http' && !allowHttp) {
+      throw FormatException(tr('http_disabled'));
     }
     return u;
   }

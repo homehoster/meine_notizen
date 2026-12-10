@@ -86,7 +86,7 @@ The app also works without a server. If you want to sync your notes with your ow
 
 1. In Memos, create an **access token** under **Settings → My Account**.
 2. In the app, open **Menu → Settings**.
-3. Enter the **server URL** (e.g. `https://memos.example.com`) and paste the token.
+3. Enter the **server URL** (e.g. `memos.example.com`) and paste the token.
 4. Tap **Test & save** – the app checks the connection and starts the first synchronization.
 
 **Good to know**
