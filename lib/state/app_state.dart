@@ -754,6 +754,7 @@ class AppState extends ChangeNotifier implements SyncHost {
     }
     note.dirty = true;
     note.dirtyFields.add('attachments');
+    note.dirtyFields.add('attachmentList');
     await _persist();
     notifyListeners();
     _schedulePush(note);
@@ -771,6 +772,10 @@ class AppState extends ChangeNotifier implements SyncHost {
     if (attachment.uploadedName case final name?) {
       note.attachments.removeWhere((item) => item.name == name);
       note.dirtyFields.add('attachments');
+      note.dirtyFields.add('attachmentList');
+    } else if (note.pendingAttachments.isEmpty &&
+        !note.dirtyFields.contains('attachmentList')) {
+      note.dirtyFields.remove('attachments');
     }
     note.dirty =
         note.dirtyFields.isNotEmpty || note.pendingAttachments.isNotEmpty;

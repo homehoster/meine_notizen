@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -15,6 +16,9 @@ class _FakeLocalStore extends LocalStore {
 
   @override
   Future<void> markSyncAttempt(String id) async {}
+
+  @override
+  Future<void> markSyncError(String id, String error) async {}
 
   @override
   Future<void> markNoteSynced(String id, {String? serverUpdatedAt}) async {}
@@ -213,6 +217,112 @@ void main() {
       expect(host.syncing, isFalse);
       expect(host.persistCount, greaterThanOrEqualTo(2));
       expect(host.notifyCount, 3);
+    },
+  );
+
+  test('keeps new media local while media uploads are disabled', () async {
+    final directory = await Directory.systemTemp.createTemp('notiz_upload_');
+    addTearDown(() async {
+      if (await directory.exists()) await directory.delete(recursive: true);
+    });
+    final file = File('${directory.path}\\photo.jpg');
+    await file.writeAsBytes([1, 2, 3]);
+    final requests = <http.Request>[];
+    final api = MemosApi.withClient(
+      'https://memos.example',
+      'token',
+      MockClient((request) async {
+        requests.add(request);
+        return http.Response('{}', 200);
+      }),
+    );
+    final local = note(id: '1', dirty: true)
+      ..dirtyFields.addAll({'content', 'attachments'})
+      ..pendingAttachments.add(
+        PendingAttachment(
+          path: file.path,
+          filename: 'photo.jpg',
+          type: 'image/jpeg',
+          size: 3,
+        ),
+      );
+    final host = _FakeSyncHost(api, [local]);
+    final service = SyncService(host, _FakeLocalStore());
+
+    await service.push(local);
+
+    expect(
+      requests.any(
+        (request) => request.url.path.endsWith('attachments:upload'),
+      ),
+      isFalse,
+    );
+    expect(
+      requests.any((request) => request.url.path.endsWith('/attachments')),
+      isFalse,
+    );
+    expect(local.pendingAttachments, hasLength(1));
+    expect(local.dirtyFields, contains('attachments'));
+    expect(local.dirty, isTrue);
+    expect(host.error, isNull);
+  });
+
+  test(
+    'still syncs server attachment removals while media uploads are disabled',
+    () async {
+      final requests = <http.Request>[];
+      final api = MemosApi.withClient(
+        'https://memos.example',
+        'token',
+        MockClient((request) async {
+          requests.add(request);
+          return http.Response('{}', 200);
+        }),
+      );
+      final local = note(id: '1', dirty: true)
+        ..attachments.add(
+          const NoteAttachment(
+            name: 'attachments/kept',
+            filename: 'kept.jpg',
+            type: 'image/jpeg',
+          ),
+        )
+        ..pendingAttachments.add(
+          PendingAttachment(
+            path: 'local-photo.jpg',
+            filename: 'new.jpg',
+            type: 'image/jpeg',
+            size: 3,
+          ),
+        )
+        ..dirtyFields.addAll({'attachments', 'attachmentList'});
+      final host = _FakeSyncHost(api, [local]);
+      final service = SyncService(host, _FakeLocalStore());
+
+      await service.push(local);
+
+      final attachmentRequest = requests.singleWhere(
+        (request) => request.url.path.endsWith('/attachments'),
+      );
+      final body = jsonDecode(attachmentRequest.body) as Map<String, dynamic>;
+      expect(body['attachments'], [
+        {
+          'name': 'attachments/kept',
+          'filename': 'kept.jpg',
+          'type': 'image/jpeg',
+          'size': 0,
+        },
+      ]);
+      expect(
+        requests.any(
+          (request) => request.url.path.endsWith('attachments:upload'),
+        ),
+        isFalse,
+      );
+      expect(local.pendingAttachments, hasLength(1));
+      expect(local.dirtyFields, contains('attachments'));
+      expect(local.dirtyFields, isNot(contains('attachmentList')));
+      expect(host.error, isNull);
     },
   );
 }

@@ -450,6 +450,8 @@ Beim Bereichswechsel setzt die App `space` und `visibility` in einem Update; Mem
 
 Dateien mit maximal 100 MB werden zuerst im privaten App-Speicher abgelegt und dann in Chunks bis maximal 2 MB übertragen. Schlägt die Verknüpfung nach dem Upload fehl, bleibt die Upload-ID lokal vermerkt, damit der Dateiinhalt nicht erneut übertragen werden muss. Unbekannte Dateitypen werden nicht gestartet; Bilder, Audio und Text/JSON können innerhalb der App angesehen bzw. abgespielt werden.
 
+Neue Medien-Uploads sind derzeit zentral über `SyncService.mediaUploadsEnabled` deaktiviert. Ausstehende Mediendateien bleiben lokal; Textänderungen und das Entfernen bereits verknüpfter Server-Anhänge werden weiterhin synchronisiert.
+
 **Server-URL:** `normalizeBaseUrl` entfernt Leerzeichen und abschließende `/`, ergänzt bei fehlendem Schema `https://` und lehnt ungültige URLs ab.
 
 > 📌 Die App unterstützt Memos ab Version **26.10.0**. Ab dieser Version sind die REST-Pfade ohne `v1`-Präfix gültig, zum Beispiel `/api/memos` und `/api/spaces`. Ältere Memos-Server werden nicht unterstützt. Die Dokumentation der API: <https://usememos.com/docs/api/latest>

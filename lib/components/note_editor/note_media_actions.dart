@@ -69,31 +69,37 @@ Future<NoteAddAction?> showNoteAddMenu(
               ListTile(
                 leading: const Icon(Icons.attach_file),
                 title: Text(tr('attach_file')),
+                enabled: true,
                 onTap: () => Navigator.pop(context, NoteAddAction.file),
               ),
               ListTile(
                 leading: const Icon(Icons.image_outlined),
                 title: Text(tr('pick_image')),
+                enabled: true,
                 onTap: () => Navigator.pop(context, NoteAddAction.image),
               ),
               ListTile(
                 leading: const Icon(Icons.photo_camera_outlined),
                 title: Text(tr('take_photo')),
+                enabled: true,
                 onTap: () => Navigator.pop(context, NoteAddAction.camera),
               ),
               ListTile(
                 leading: const Icon(Icons.brush_outlined),
                 title: Text(tr('mark_image')),
+                enabled: true,
                 onTap: () => Navigator.pop(context, NoteAddAction.markImage),
               ),
               ListTile(
                 leading: const Icon(Icons.draw_outlined),
                 title: Text(tr('drawing')),
+                enabled: true,
                 onTap: () => Navigator.pop(context, NoteAddAction.drawing),
               ),
               ListTile(
                 leading: const Icon(Icons.mic_none),
                 title: Text(tr('record_audio')),
+                enabled: true,
                 onTap: () => Navigator.pop(context, NoteAddAction.audio),
               ),
               ListTile(

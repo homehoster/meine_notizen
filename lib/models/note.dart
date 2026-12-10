@@ -221,7 +221,7 @@ class Note {
   }) : tags = tags ?? _extractTags(content),
        attachments = attachments ?? [],
        pendingAttachments = pendingAttachments ?? [],
-       relations = relations ?? [],
+       relations = _uniqueRelations(relations ?? []),
        dirtyFields = dirtyFields ?? {};
 
   bool get isLocal => id.startsWith('local-');
@@ -340,6 +340,19 @@ class Note {
     'location': location?.toJson(),
     'dirtyFields': dirtyFields.toList(),
   };
+}
+
+List<MemoRelation> _uniqueRelations(Iterable<MemoRelation> relations) {
+  final identities = <(String, String, String)>{};
+  return relations
+      .where(
+        (relation) => identities.add((
+          relation.memoId,
+          relation.relatedMemoId,
+          relation.type,
+        )),
+      )
+      .toList();
 }
 
 List<String> _extractTags(String content) {

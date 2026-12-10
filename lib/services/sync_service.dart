@@ -55,6 +55,10 @@ abstract interface class SyncHost {
 class SyncService {
   SyncService(this._host, this._store);
 
+  /// Zentrale Freigabe für neue Medien-Uploads an den Server.
+  /// false = Uploads deaktiviert, true = Uploads aktiviert (Server muss es unterstützen).
+  static const bool mediaUploadsEnabled = true;
+
   final SyncHost _host;
   final LocalStore _store;
 
@@ -228,33 +232,47 @@ class SyncService {
         if (note.pendingAttachments.isNotEmpty ||
             note.dirtyFields.contains('attachments')) {
           final uploading = List<PendingAttachment>.of(note.pendingAttachments);
-          for (final pending in uploading) {
-            if (pending.uploadedName == null) {
-              final uploaded = await api.uploadAttachment(pending);
-              pending.uploadedName = uploaded.name;
-              note.attachments.add(uploaded);
-              await _host.persistState();
+          if (mediaUploadsEnabled) {
+            for (final pending in uploading) {
+              if (pending.uploadedName == null) {
+                final uploaded = await api.uploadAttachment(pending);
+                pending.uploadedName = uploaded.name;
+                note.attachments.add(uploaded);
+                await _host.persistState();
+              }
             }
           }
-          final attachmentsToSave = List<NoteAttachment>.of(note.attachments);
-          await api.setMemoAttachments(note.id, attachmentsToSave);
-          for (final pending in uploading) {
-            final file = File(pending.path);
-            if (await file.exists()) await file.delete();
-            note.pendingAttachments.remove(pending);
-          }
-          final attachmentsUnchanged =
-              note.attachments.length == attachmentsToSave.length &&
-              List.generate(
-                attachmentsToSave.length,
-                (index) =>
-                    note.attachments[index].name ==
-                    attachmentsToSave[index].name,
-              ).every((same) => same);
-          if (attachmentsUnchanged && note.pendingAttachments.isEmpty) {
-            note.dirtyFields.remove('attachments');
-          } else {
-            changedMeanwhile = true;
+          final shouldSaveAttachmentList =
+              note.dirtyFields.contains('attachmentList') ||
+              (note.dirtyFields.contains('attachments') &&
+                  (mediaUploadsEnabled || note.pendingAttachments.isEmpty));
+          if (shouldSaveAttachmentList) {
+            final attachmentsToSave = List<NoteAttachment>.of(note.attachments);
+            await api.setMemoAttachments(note.id, attachmentsToSave);
+            if (mediaUploadsEnabled) {
+              for (final pending in uploading) {
+                if (pending.uploadedName == null) continue;
+                final file = File(pending.path);
+                if (await file.exists()) await file.delete();
+                note.pendingAttachments.remove(pending);
+              }
+            }
+            final attachmentsUnchanged =
+                note.attachments.length == attachmentsToSave.length &&
+                List.generate(
+                  attachmentsToSave.length,
+                  (index) =>
+                      note.attachments[index].name ==
+                      attachmentsToSave[index].name,
+                ).every((same) => same);
+            if (attachmentsUnchanged) {
+              note.dirtyFields.remove('attachmentList');
+              if (note.pendingAttachments.isEmpty) {
+                note.dirtyFields.remove('attachments');
+              }
+            } else {
+              changedMeanwhile = true;
+            }
           }
         }
 

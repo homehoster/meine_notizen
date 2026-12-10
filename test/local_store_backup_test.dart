@@ -75,6 +75,24 @@ void main() {
     expect(loaded.spacesSupported, isTrue);
   });
 
+  test('persists only one copy of each memo relation', () async {
+    final duplicate = const MemoRelation(
+      memoId: 'memos/1',
+      relatedMemoId: 'memos/2',
+    );
+    final note = Note(
+      id: 'memos/1',
+      content: 'With relation',
+      updated: DateTime.utc(2026, 1, 2),
+      relations: [duplicate, duplicate],
+    );
+
+    await store.save([note], const {}, const [], const [], null);
+
+    final loaded = await store.load();
+    expect(loaded.notes.single.relations, hasLength(1));
+  });
+
   test(
     'backup restores the previous SQLite state and verifies its checksum',
     () async {
