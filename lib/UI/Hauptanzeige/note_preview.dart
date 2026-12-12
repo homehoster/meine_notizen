@@ -6,10 +6,10 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../Daten/Modelle/note.dart';
-import '../../Daten/Modelle/task_doc.dart';
-import '../../Daten/language/locales.dart';
-import '../Helfer/Zustand/app_state.dart';
-import '../Notizen/markdown_image_blocker.dart';
+import '../Helfer/task_doc.dart';
+import '../../core/locales.dart';
+import '../../Daten/app_state.dart';
+import '../Helfer/markdown_image_blocker.dart';
 
 final _headingRe = RegExp(r'^\s*#{1,6}\s+(.*)$');
 final _doneLineRe = RegExp(r'^\s*[-*] \[[xX]\]');

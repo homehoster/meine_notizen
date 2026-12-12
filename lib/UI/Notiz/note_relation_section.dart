@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../Helfer/Dialoge/memo_search_dialog.dart';
-import '../../../Daten/Modelle/note.dart';
-import '../../../Daten/language/locales.dart';
-import '../../Helfer/Zustand/app_state.dart';
-import '../../Helfer/show_message.dart';
+import '../Dialoge/memo_search_dialog.dart';
+import '../../Daten/Modelle/note.dart';
+import '../../core/locales.dart';
+import '../../Daten/app_state.dart';
+import '../Helfer/show_message.dart';
 
 /// Liste der Notizen, mit denen die aktuelle verknüpft ist (Memos-
 /// „Referenzen“). Antippen öffnet die verknüpfte Notiz, das Symbol rechts

@@ -1,5 +1,3 @@
-/// Steuert das Erstellen, Ablegen und Aufbewahren von Backups.
-
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -8,8 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
 
-import '../language/locales.dart';
-import '../Protokoll/log.dart';
+import '../../core/locales.dart';
+import '../../core/log.dart';
 import '../AppDB/store.dart';
 
 /// Schreibt Backups in den vom Nutzer gewählten Ordner.

@@ -5,12 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
-import '../../Daten/Protokoll/log.dart';
-import '../Helfer/Zustand/app_state.dart';
-import 'settings_components.dart';
+import '../../core/log.dart';
+import '../../Daten/app_state.dart';
 import '../Helfer/app_version_text.dart';
-import './language_section.dart';
-import '../../Daten/language/locales.dart';
+import 'language_section.dart';
+import '../../core/locales.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -342,11 +341,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             children: [
-              SettingsSectionHeader(
+              _SectionHeader(
                 title: tr('sec_sync'),
                 icon: Icons.cloud_sync_outlined,
               ),
-              SettingsSubsectionHeader(
+              _SubsectionHeader(
                 title: tr('sec_connection'),
                 icon: Icons.dns_outlined,
               ),
@@ -455,7 +454,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              SettingsSubsectionHeader(
+              _SubsectionHeader(
                 title: tr('sec_credentials'),
                 icon: Icons.vpn_key_outlined,
               ),
@@ -471,7 +470,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 16),
               const LanguageSection(),
               const SizedBox(height: 16),
-              SettingsSectionHeader(
+              _SectionHeader(
                 title: tr('sec_appearance'),
                 icon: Icons.palette_outlined,
               ),
@@ -509,7 +508,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              SettingsSectionHeader(
+              _SectionHeader(
                 title: tr('sec_editing'),
                 icon: Icons.edit_note_outlined,
               ),
@@ -523,7 +522,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              SettingsSectionHeader(
+              _SectionHeader(
                 title: tr('sec_import_export'),
                 icon: Icons.import_export_outlined,
               ),
@@ -634,7 +633,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              SettingsSectionHeader(
+              _SectionHeader(
                 title: tr('sec_privacy'),
                 icon: Icons.privacy_tip_outlined,
               ),
@@ -648,7 +647,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              SettingsSectionHeader(
+              _SectionHeader(
                 title: tr('sec_diagnostics'),
                 icon: Icons.bug_report_outlined,
               ),
@@ -692,7 +691,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              SettingsSectionHeader(title: tr('sec_info'), icon: Icons.info_outline),
+              _SectionHeader(title: tr('sec_info'), icon: Icons.info_outline),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -753,3 +752,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  const _SectionHeader({required this.title, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8, top: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 6),
+          Text(
+            title,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SubsectionHeader extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  const _SubsectionHeader({required this.title, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(left: 16, bottom: 8, top: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: theme.colorScheme.secondary),
+          const SizedBox(width: 6),
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.secondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

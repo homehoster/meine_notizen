@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../../Daten/Modelle/note.dart';
-import '../../../Daten/language/locales.dart';
-import '../Zustand/app_state.dart';
+import '../../Daten/Modelle/note.dart';
+import '../../core/locales.dart';
+import '../../Daten/app_state.dart';
 
 /// Dialog zum Suchen einer Notiz, mit der die aktuelle verknüpft werden soll.
 ///

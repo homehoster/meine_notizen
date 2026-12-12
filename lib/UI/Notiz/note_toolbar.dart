@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../Daten/language/locales.dart';
+import '../../core/locales.dart';
 
 /// Werkzeugleiste des Markdown-Editors (horizontal scrollbar).
 ///

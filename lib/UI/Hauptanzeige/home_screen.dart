@@ -2,11 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../Daten/Modelle/note.dart';
-import '../../Daten/language/locales.dart';
-import '../Helfer/Zustand/app_state.dart';
-import './home_drawer.dart';
-import './note_card.dart';
-import '../Notizen/note_screen.dart';
+import '../../core/locales.dart';
+import '../../Daten/app_state.dart';
+import 'home_drawer.dart';
+import 'note_card.dart';
+import '../Notiz/note_screen.dart';
 import '../Einstellungen/settings_screen.dart';
 
 /// Öffnet eine Notiz im Notizbildschirm.
@@ -18,10 +18,10 @@ void openNote(BuildContext c, Note n) => Navigator.of(
 /// Notizkarten und der „+“-Knopf für neue Notizen.
 ///
 /// Seitenmenü, Notizkarte und Dialoge stehen in eigenen Dateien:
-///  - `UI/Hauptanzeige/home_drawer.dart`  – Seitenmenü
-///  - `UI/Hauptanzeige/note_card.dart`    – Karte mit Aktionsmenü
-///  - `UI/Hauptanzeige/note_preview.dart` – Vorschau auf der Karte
-///  - `UI/Helfer/Dialoge/space_dialogs.dart`, `UI/Helfer/Dialoge/view_dialogs.dart`
+///  - `components/home/home_drawer.dart`  – Seitenmenü
+///  - `components/home/note_card.dart`    – Karte mit Aktionsmenü
+///  - `components/home/note_preview.dart` – Vorschau auf der Karte
+///  - `dialogs/space_dialogs.dart`, `dialogs/view_dialogs.dart`
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 

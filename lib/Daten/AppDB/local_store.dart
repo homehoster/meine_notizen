@@ -9,9 +9,9 @@ import 'package:sqflite/sqflite.dart';
 import '../Modelle/note.dart';
 import '../Modelle/saved_view.dart';
 import '../Modelle/space.dart';
-import '../language/locales.dart';
-import './local_data.dart';
-import './schema.dart';
+import '../../core/locales.dart';
+import 'local_data.dart';
+import 'schema.dart';
 
 /// Zugriff auf die lokale SQLite-Datenbank (`notiz_app.sqlite`).
 ///

@@ -4,11 +4,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:notiz_app/models/note.dart';
-import 'package:notiz_app/models/space.dart';
-import 'package:notiz_app/services/api.dart';
-import 'package:notiz_app/services/store.dart';
-import 'package:notiz_app/services/sync_service.dart';
+import 'package:notiz_app/Daten/Modelle/note.dart';
+import 'package:notiz_app/Daten/Modelle/space.dart';
+import 'package:notiz_app/API/api.dart';
+import 'package:notiz_app/Daten/AppDB/store.dart';
+import 'package:notiz_app/Daten/Sync/sync_service.dart';
 
 class _FakeLocalStore extends LocalStore {
   @override

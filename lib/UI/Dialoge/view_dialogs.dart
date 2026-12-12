@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../Daten/Modelle/saved_view.dart';
-import '../../../Daten/language/locales.dart';
-import '../Zustand/app_state.dart';
+import '../../Daten/Modelle/saved_view.dart';
+import '../../core/locales.dart';
+import '../../Daten/app_state.dart';
 
 /// Dialog zum Anlegen oder Bearbeiten einer gespeicherten Ansicht
 /// (Name, Symbol und Filter für Text, Tag, Anheften, Anhänge, Standort).

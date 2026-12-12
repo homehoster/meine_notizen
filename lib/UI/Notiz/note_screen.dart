@@ -7,28 +7,28 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../Helfer/Dialoge/space_dialogs.dart';
+import '../Dialoge/space_dialogs.dart';
 import '../../Daten/Modelle/note.dart';
-import '../../Daten/Modelle/note_toc.dart';
-import '../../Daten/Modelle/task_doc.dart';
-import '../../Daten/language/locales.dart';
-import '../Helfer/Zustand/app_state.dart';
-import './markdown_image_blocker.dart';
+import '../Helfer/note_toc.dart';
+import '../Helfer/task_doc.dart';
+import '../../core/locales.dart';
+import '../../Daten/app_state.dart';
+import '../Helfer/markdown_image_blocker.dart';
 import '../Helfer/menu_helpers.dart';
-import './Editor/note_attachment_section.dart';
-import './Editor/note_location_section.dart';
-import './Editor/note_media_actions.dart';
-import './Editor/note_relation_section.dart';
-import './Editor/note_search_bar.dart';
-import './Editor/note_toolbar.dart';
-import './Editor/note_suported_edit.dart';
+import 'note_attachment_section.dart';
+import 'note_location_section.dart';
+import '../Helfer/note_media_actions.dart';
+import 'note_relation_section.dart';
+import '../Helfer/note_search_bar.dart';
+import 'note_toolbar.dart';
+import 'note_suported_edit.dart';
 
 const _compactFooterSectionExtent = 97.0;
 
 /// Bildschirm zum Lesen und Bearbeiten einer Notiz.
 ///
 /// Der Bildschirm koordiniert nur. Die Bausteine stehen in
-/// `UI/Notizen/Editor/`:
+/// `components/note_editor/`:
 ///  - `note_toolbar.dart`            – Markdown-Werkzeugleiste
 ///  - `note_search_bar.dart`         – Suche in der Notiz (UI und Treffersuche)
 ///  - `note_attachment_section.dart` – Anhänge, Uploads, Standort
@@ -36,7 +36,7 @@ const _compactFooterSectionExtent = 97.0;
 ///  - `note_relation_section.dart`   – verknüpfte Notizen
 ///  - `note_media_actions.dart`      – „+“-Menü, Datei/Bild/Audio/Zeichnung
 /// Dialoge liegen in `dialogs/`. Interaktive Listen zeichnet
-/// `UI/Notizen/Editor/note_suported_edit.dart`.
+/// `components/note_editor/note_suported_edit.dart`.
 ///
 /// Drei Modi (`mode`):
 ///  0 = Ansicht (Markdown gerendert, Listen direkt bearbeitbar)

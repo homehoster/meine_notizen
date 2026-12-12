@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
-import '../../../Daten/Modelle/task_doc.dart';
-import '../../../Daten/Modelle/note_toc.dart';
-import '../markdown_image_blocker.dart';
-import '../../../Daten/language/locales.dart';
+import '../Helfer/task_doc.dart';
+import '../Helfer/note_toc.dart';
+import '../Helfer/markdown_image_blocker.dart';
+import '../../core/locales.dart';
 
 // Interaktive Listen (Aufgaben, Aufzählung, Nummerierung) in der Notizansicht.
 //
@@ -18,7 +18,7 @@ import '../../../Daten/language/locales.dart';
 //      └─ _TaskRow   – eine Zeile: Griff, Checkbox, Text, Menü
 //
 // Die Widgets ändern direkt die `Task`-Objekte des Dokumentmodells
-// (`Daten/Modelle/task_doc.dart`) und melden jede Änderung über `onChanged` an den
+// (`models/task_doc.dart`) und melden jede Änderung über `onChanged` an den
 // Notizbildschirm. Dieser schreibt die Segmente zurück in den Markdown-Text
 // und plant das Speichern.
 

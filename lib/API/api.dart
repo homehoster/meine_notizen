@@ -8,4 +8,5 @@ library memos_api;
 
 export 'api_config.dart';
 export 'api_contract.dart';
+export 'api_factory.dart';
 export 'versions/api_v1.dart';

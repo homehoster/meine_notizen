@@ -7,11 +7,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:record/record.dart';
 
-import '../../Helfer/Dialoge/drawing_dialog.dart';
-import '../../../Daten/Modelle/note.dart';
-import '../../../Daten/language/locales.dart';
-import '../../Helfer/Zustand/app_state.dart';
-import '../../Helfer/show_message.dart';
+import '../Dialoge/drawing_dialog.dart';
+import '../../Daten/Modelle/note.dart';
+import '../../core/locales.dart';
+import '../../Daten/app_state.dart';
+import 'show_message.dart';
 
 /// Einträge des „+“-Menüs im Notizbildschirm.
 enum NoteAddAction {

@@ -1,13 +1,11 @@
-/// Verwaltet lokale und serverseitige Notiz-Anhänge.
-
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
 import '../Modelle/note.dart';
 import '../../API/api.dart';
-import '../language/locales.dart';
-import '../Protokoll/log.dart';
+import '../../core/locales.dart';
+import '../../core/log.dart';
 import '../AppDB/store.dart';
 
 /// Dateiarbeit rund um Anhänge.

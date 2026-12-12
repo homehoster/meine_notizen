@@ -5,22 +5,23 @@ import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
-
 import '../../Daten/Modelle/note.dart';
 import '../../Daten/Modelle/space.dart';
 import '../api_contract.dart';
-import '../../Daten/Protokoll/log.dart';
-import '../../Daten/language/locales.dart';
+import '../../core/log.dart';
+import '../../core/locales.dart';
 
 part 'api_v1_endpoints.dart';
+
+/// Maximale Chunkgröße beim Datei-Upload. Top-level, damit auch das
+/// Endpunkt-Mixin (part-Datei) darauf zugreifen kann.
+const _uploadChunkSize = 2 * 1024 * 1024;
 
 /// Konkreter HTTP-Adapter für die erste unterstützte Memos-API-Version.
 ///
 /// Die allgemeinen Aufrufer kennen nur [MemosApiContract]. URL-Aufbau,
 /// Authentifizierung, HTTP-Transport und JSON-Details bleiben hier gekapselt.
 class MemosApi with MemosApiV1Endpoints implements MemosApiContract {
-  /// Maximale Chunkgröße, die dieser Client beim Datei-Upload verwendet.
-  static const _uploadChunkSize = 2 * 1024 * 1024;
   final http.Client? _client;
   final String base;
   final String token;

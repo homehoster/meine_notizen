@@ -1,4 +1,4 @@
-﻿import '../language/locales.dart';
+﻿import '../services/locales.dart';
 
 class NoteAttachment {
   final String name;

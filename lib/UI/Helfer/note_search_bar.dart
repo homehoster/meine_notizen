@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../Daten/language/locales.dart';
+import '../../core/locales.dart';
 
 /// Alle Fundstellen von [query] in [text] (ohne Beachtung der Groß-/
 /// Kleinschreibung) als Textbereiche. Leere Suche → keine Treffer.

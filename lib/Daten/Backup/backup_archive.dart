@@ -6,8 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../language/locales.dart';
-import './local_store.dart';
+import '../../core/locales.dart';
+import '../AppDB/local_store.dart';
 
 /// Backup-Format: erzeugt und liest die versionierte ZIP-Datei.
 ///

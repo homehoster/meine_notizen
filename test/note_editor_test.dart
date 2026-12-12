@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:notiz_app/components/note_editor/note_suported_edit.dart';
-import 'package:notiz_app/models/task_doc.dart';
+import 'package:notiz_app/UI/Notiz/note_suported_edit.dart';
+import 'package:notiz_app/UI/Helfer/task_doc.dart';
 
 void main() {
   testWidgets('task text remains editable without assisted editing', (

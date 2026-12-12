@@ -2,8 +2,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../Daten/language/locales.dart';
-import '../Helfer/Zustand/app_state.dart';
+import '../../core/locales.dart';
+import '../../Daten/app_state.dart';
 
 class LanguageSection extends StatelessWidget {
   const LanguageSection({super.key});

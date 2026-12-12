@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../Helfer/Dialoge/space_dialogs.dart';
+import '../Dialoge/space_dialogs.dart';
 import '../../Daten/Modelle/note.dart';
-import '../../Daten/language/locales.dart';
-import '../Helfer/Zustand/app_state.dart';
+import '../../core/locales.dart';
+import '../../Daten/app_state.dart';
 import '../Helfer/menu_helpers.dart';
-import './note_preview.dart';
+import 'note_preview.dart';
 
 /// Teilt den Memos-Link einer Notiz über das System-Teilen-Menü.
 Future<void> shareNote(BuildContext context, AppState state, Note note) async {

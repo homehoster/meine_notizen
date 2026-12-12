@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
-import '../../../Daten/Modelle/note.dart';
-import '../../../Daten/language/locales.dart';
-import '../../Helfer/Zustand/app_state.dart';
-import '../../Helfer/show_message.dart';
+import '../../Daten/Modelle/note.dart';
+import '../../core/locales.dart';
+import '../../Daten/app_state.dart';
+import '../Helfer/show_message.dart';
 
 /// Zeile für den Standort einer Notiz: Koordinaten, Antippen öffnet die
 /// Karte, Papierkorb entfernt den Standort.

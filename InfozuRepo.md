@@ -1,29 +1,26 @@
 # Geplante Verzeichnisstruktur
 
-## Hauptordner bleiben
+## Ordnerstruktur
 
 ```text
 lib/
 ├── main.dart
-│
-├── UI/
-│   ├── Hauptanzeige/
-│   ├── Notizen/
-│   ├── Einstellungen/
-│   ├── Helfer/
-│   └── Widget/
-│
+├── core/        locales.dart, log.dart
+├── API/         deine Lösung (api, contract, config, versions/) + api_factory.dart
 ├── Daten/
-│   ├── AppDB/
-│   ├── Medien/
-│   └── Sync/
-│
-└── API/
-    ├── api.dart
-    ├── api_contract.dart
-    └── versions/
-        ├── api_v1.dart
-        └── api_v2.dart
+│   ├── Modelle/ note, space, saved_view
+│   ├── AppDB/   schema, local_store, local_data, store.dart
+│   ├── Medien/  attachment_service
+│   ├── Sync/    sync_service
+│   ├── Backup/  backup_service, backup_archive
+│   └── app_state.dart
+└── UI/
+    ├── Hauptanzeige/  home_screen, home_drawer, note_card, note_preview
+    ├── Notiz/         note_screen, toolbar, Anhang-/Standort-/Verknüpfungs-Bereiche, suported_edit
+    ├── Einstellungen/ settings_screen, language_section
+    ├── Dialoge/       space, view, drawing, memo_search
+    ├── Helfer/        task_doc, note_toc, note_media_actions, note_search_bar, theme, …
+    └── Widget/        widget_service
 ```
 
 ## Testen
@@ -39,30 +36,7 @@ flutter run
 
 ---
 
-## 1. Aufteilung der bestehenden Dateien
-
-| Bisherige Datei / Ordner | Neuer Speicherort |
-| :--- | :--- |
-| `screens/home_screen.dart` | `UI/Hauptanzeige/` |
-| `components/home/*` | `UI/Hauptanzeige/` |
-| `screens/note_screen.dart` | `UI/Notizen/` |
-| `components/note_editor/*` | `UI/Notizen/Editor/` |
-| `screens/settings_screen.dart` | `UI/Einstellungen/` |
-| `components/language_section.dart` | `UI/Einstellungen/` |
-| `dialogs/*` | `UI/Helfer/Dialoge/` |
-| `components/show_message.dart` | `UI/Helfer/` |
-| `components/menu_helpers.dart` | `UI/Helfer/` |
-| `services/store/*` | `Daten/AppDB/` |
-| `services/attachment_service.dart` | `Daten/Medien/` |
-| `services/sync_service.dart` | `Daten/Sync/` |
-| `services/backup_service.dart` | `Daten/Backup/` |
-| `services/api.dart` | `API/` |
-| `state/app_state.dart` | `UI/Helfer/` |
-| `models/*` | `Daten/Modell/` |
-
----
-
-## 2. API-Architektur
+## API-Architektur
 
 Die API wird zentral organisiert und so aufgebaut, dass spätere Änderungen an der Serverkommunikation möglichst unabhängig vom Rest der Anwendung erfolgen können.
 
@@ -92,14 +66,12 @@ Der `api_contract.dart` definiert dafür eine einheitliche Schnittstelle. Die je
 
 Dadurch bleibt beispielsweise der Sync-Service unabhängig von der verwendeten API-Version. Bei einem Wechsel von API v1 auf API v2 muss somit nicht die gesamte Synchronisierungslogik angepasst werden.
 
+Das Server-JSON-Mapping steckt aber noch in den Modellen (Note.fromServer). Das ist der Rest, den du bei einer v2 anfassen müsstest.
+
 ---
 
-## 3. Grundprinzip der neuen Struktur
+## Offen
 
-Die Anwendung wird in drei zentrale Bereiche aufgeteilt:
-
-* **UI:** Benutzeroberfläche, Bildschirme und UI-Hilfsfunktionen.
-* **Daten:** Datenbank, Modelle, Medien, Backups und Synchronisierung.
-* **API:** Zentrale und versionsunabhängige Kommunikation mit dem Server.
-
-Ziel ist eine klare Trennung der Verantwortlichkeiten, eine bessere Wartbarkeit und eine einfachere Erweiterbarkeit der Anwendung.
+1. `note_screen.dart` ist noch eine Datei. Die Aufteilung in Ansicht, Editor und Markdown ist ein Umbau am Code, kein Verschieben. Ohne Compiler wollte ich das nicht blind machen.
+2. `settings_screen.dart` ist ebenfalls noch eine Datei. Das gilt für die Aufteilung in Abschnitte (Zugang, Backup, Log, Rechte).
+3. `Daten/app_state.dart` importiert `UI/Widget/widget_service.dart`. Das ist die einzige Abhängigkeit von Daten zu UI. Das Widget lag bei dir unter UI. Willst du die strikte Regel, verschiebe ich es nach Daten/Widget.

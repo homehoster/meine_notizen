@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 
-import '../../../Daten/language/locales.dart';
+import '../../core/locales.dart';
 
 /// Zeichenfläche als Dialog.
 ///

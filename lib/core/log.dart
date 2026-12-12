@@ -1,5 +1,3 @@
-/// Zentraler Dienst für die lokale Anwendungsprotokollierung.
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

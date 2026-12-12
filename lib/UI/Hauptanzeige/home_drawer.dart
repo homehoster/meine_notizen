@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../Helfer/Dialoge/space_dialogs.dart';
-import '../Helfer/Dialoge/view_dialogs.dart';
+import '../Dialoge/space_dialogs.dart';
+import '../Dialoge/view_dialogs.dart';
 import '../Einstellungen/settings_screen.dart';
-import '../../Daten/language/locales.dart';
-import '../Helfer/Zustand/app_state.dart';
+import '../../core/locales.dart';
+import '../../Daten/app_state.dart';
 import '../Helfer/app_version_text.dart';
 import '../Helfer/menu_helpers.dart';
 

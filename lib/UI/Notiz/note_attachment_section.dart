@@ -7,11 +7,11 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
-import '../../../Daten/Modelle/note.dart';
-import '../../../Daten/language/locales.dart';
-import '../../Helfer/Zustand/app_state.dart';
-import '../../Helfer/show_message.dart';
-import './note_location_section.dart';
+import '../../Daten/Modelle/note.dart';
+import '../../core/locales.dart';
+import '../../Daten/app_state.dart';
+import '../Helfer/show_message.dart';
+import 'note_location_section.dart';
 
 /// Anhänge, ausstehende Uploads und Standort einer Notiz.
 ///

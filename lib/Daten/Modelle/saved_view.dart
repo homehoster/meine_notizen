@@ -1,4 +1,4 @@
-import './note.dart';
+import 'note.dart';
 
 class SavedView {
   final String id;

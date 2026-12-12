@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../Daten/Modelle/note.dart';
-import '../../../Daten/Modelle/space.dart';
-import '../../../Daten/language/locales.dart';
-import '../Zustand/app_state.dart';
+import '../../Daten/Modelle/note.dart';
+import '../../Daten/Modelle/space.dart';
+import '../../core/locales.dart';
+import '../../Daten/app_state.dart';
 
 /// Dialog zum Anlegen oder Bearbeiten eines Memos-Bereichs
 /// (Name, Symbol, Beschreibung). Ohne [space] wird ein neuer angelegt.
