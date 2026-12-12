@@ -55,6 +55,7 @@ API/
 | `api.dart` | Zentraler Zugangspunkt für die gesamte App. |
 | `api_contract.dart` | Einheitliche Funktionsdefinitionen, die jede API-Version erfüllen muss. |
 | `api_config.dart` | Verwaltung der Serveradresse und Auswahl der API-Version. |
+| `api_factory.dart` |`createMemosApi(...)`` ist die einzige Stelle, die eine Version kennt.|
 | `api_v1.dart` | Bisherige Serverkommunikation (Version 1). |
 | `api_v2.dart` | Zukünftige Serverkommunikation (Version 2). |
 
