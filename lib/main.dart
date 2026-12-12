@@ -3,10 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:provider/provider.dart';
 
-import 'screens/home_screen.dart';
-import 'screens/note_screen.dart';
-import 'state/app_state.dart';
-import 'services/locales.dart';
+import 'UI/Hauptanzeige/home_screen.dart';
+import 'UI/Notizen/note_screen.dart';
+import 'UI/Helfer/Zustand/app_state.dart';
+import 'Daten/language/locales.dart';
 
 final navKey = GlobalKey<NavigatorState>();
 const _widgetChannel = MethodChannel(
